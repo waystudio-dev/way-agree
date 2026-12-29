@@ -88,15 +88,32 @@ def main() -> None:
                 assert brief_body.is_visible(), "Expected #brief-body to be visible after toggle"
                 assert brief_body.inner_text().strip(), "Expected #brief-body to be non-empty"
 
+                overflow_probe_js = """() => {
+                  const sw = document.documentElement.scrollWidth;
+                  const iw = window.innerWidth;
+                  const offenders = [];
+                  if (sw > iw + 2) {
+                    for (const el of document.querySelectorAll('*')) {
+                      const r = el.getBoundingClientRect();
+                      if (r.right > iw + 2) {
+                        const cls = typeof el.className === 'string' ? el.className.trim().replace(/\\s+/g, '.') : '';
+                        offenders.push(`${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${cls ? '.' + cls : ''}(right=${Math.round(r.right)})`);
+                        if (offenders.length >= 8) break;
+                      }
+                    }
+                  }
+                  return { ok: sw <= iw + 2, sw, iw, offenders };
+                }"""
+
                 # Desktop horizontal overflow check (1440x900)
-                desktop_ok = page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 2")
-                assert desktop_ok, "Horizontal overflow detected at 1440x900"
+                d_res = page.evaluate(overflow_probe_js)
+                assert d_res["ok"], f"Horizontal overflow at 1440x900: scrollWidth={d_res['sw']} innerWidth={d_res['iw']} offenders={d_res['offenders']}"
 
                 # Mobile horizontal overflow check (390x844)
                 page.set_viewport_size({"width": 390, "height": 844})
                 page.wait_for_timeout(200)
-                mobile_ok = page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 2")
-                assert mobile_ok, "Horizontal overflow detected at 390x844"
+                m_res = page.evaluate(overflow_probe_js)
+                assert m_res["ok"], f"Horizontal overflow at 390x844: scrollWidth={m_res['sw']} innerWidth={m_res['iw']} offenders={m_res['offenders']}"
 
                 assert not page_errors, f"Page errors: {page_errors}"
                 assert not console_errors, f"Console errors: {console_errors}"

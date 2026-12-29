@@ -15,7 +15,7 @@ from unittest import mock
 from way_agree import adapters, board, cli
 
 CODEX_SHIM = """#!{python}
-import json, os, sys
+import json, os, sys, time
 from pathlib import Path
 
 for _s in (sys.stdin, sys.stdout):
@@ -27,12 +27,15 @@ for _s in (sys.stdin, sys.stdout):
 
 args = sys.argv[1:]
 prompt = sys.stdin.read()
-log_path = Path(os.environ["WA_SHIM_LOG"])
+log_dir = Path(os.environ["WA_SHIM_LOG_DIR"])
 out_file = args[args.index("-o") + 1] if "-o" in args else None
 is_resume = "resume" in args
+ts_ns = time.time_ns()
 
-with log_path.open("a", encoding="utf-8") as f:
-    f.write(json.dumps({{"tool": "codex", "argv": args, "prompt": prompt, "resume": is_resume}}, ensure_ascii=False) + "\\n")
+(log_dir / f"codex_{{os.getpid()}}_{{ts_ns}}.json").write_text(
+    json.dumps({{"tool": "codex", "ts_ns": ts_ns, "argv": args, "prompt": prompt, "resume": is_resume}}, ensure_ascii=False),
+    encoding="utf-8",
+)
 
 if not is_resume:
     text = (
@@ -54,7 +57,7 @@ print("session id: 11111111-2222-3333-4444-555555555555")
 """
 
 CLAUDE_SHIM = """#!{python}
-import json, os, sys
+import json, os, sys, time
 from pathlib import Path
 
 for _s in (sys.stdin, sys.stdout):
@@ -66,11 +69,14 @@ for _s in (sys.stdin, sys.stdout):
 
 args = sys.argv[1:]
 prompt = sys.stdin.read()
-log_path = Path(os.environ["WA_SHIM_LOG"])
+log_dir = Path(os.environ["WA_SHIM_LOG_DIR"])
 is_resume = "--resume" in args
+ts_ns = time.time_ns()
 
-with log_path.open("a", encoding="utf-8") as f:
-    f.write(json.dumps({{"tool": "claude", "argv": args, "prompt": prompt, "resume": is_resume}}, ensure_ascii=False) + "\\n")
+(log_dir / f"claude_{{os.getpid()}}_{{ts_ns}}.json").write_text(
+    json.dumps({{"tool": "claude", "ts_ns": ts_ns, "argv": args, "prompt": prompt, "resume": is_resume}}, ensure_ascii=False),
+    encoding="utf-8",
+)
 
 if not is_resume:
     result = (
@@ -91,7 +97,7 @@ print(json.dumps({{"session_id": "claude-sid-001", "result": result}}))
 """
 
 GROK_SHIM = """#!{python}
-import json, os, sys
+import json, os, sys, time
 from pathlib import Path
 
 for _s in (sys.stdin, sys.stdout):
@@ -103,10 +109,13 @@ for _s in (sys.stdin, sys.stdout):
 
 args = sys.argv[1:]
 prompt = args[args.index("-p") + 1] if "-p" in args else ""
-log_path = Path(os.environ["WA_SHIM_LOG"])
+log_dir = Path(os.environ["WA_SHIM_LOG_DIR"])
+ts_ns = time.time_ns()
 
-with log_path.open("a", encoding="utf-8") as f:
-    f.write(json.dumps({{"tool": "grok", "argv": args, "prompt": prompt}}, ensure_ascii=False) + "\\n")
+(log_dir / f"grok_{{os.getpid()}}_{{ts_ns}}.json").write_text(
+    json.dumps({{"tool": "grok", "ts_ns": ts_ns, "argv": args, "prompt": prompt}}, ensure_ascii=False),
+    encoding="utf-8",
+)
 
 if "Proposal A" in prompt or "Proposal B" in prompt:
     text = (
@@ -142,7 +151,8 @@ class TestCliE2E(unittest.TestCase):
             root = Path(tmp)
             bin_dir = root / "bin"
             bin_dir.mkdir()
-            log_path = root / "invocations.jsonl"
+            log_dir = root / "logs"
+            log_dir.mkdir()
             board_dir = root / "board"
 
             shim_map = {
@@ -164,7 +174,7 @@ class TestCliE2E(unittest.TestCase):
                 return orig_run_sub(cmd, **kwargs)
 
             buf = io.StringIO()
-            with mock.patch.dict(os.environ, {"WA_SHIM_LOG": str(log_path)}), \
+            with mock.patch.dict(os.environ, {"WA_SHIM_LOG_DIR": str(log_dir)}), \
                  mock.patch.object(adapters, "find_binary", side_effect=fake_find_binary), \
                  mock.patch.object(adapters, "_run_subprocess", side_effect=fake_run_sub), \
                  redirect_stdout(buf):
@@ -187,10 +197,13 @@ class TestCliE2E(unittest.TestCase):
             self.assertIn(payload["decision_card"]["verdict"], ("DO_NOT_SHIP", "NEEDS_DECISION"))
             self.assertTrue(payload["decision_card"].get("agent_brief"))
 
-            records = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines() if line.strip()]
-            codex_calls = [r for r in records if r["tool"] == "codex"]
-            claude_calls = [r for r in records if r["tool"] == "claude"]
-            grok_calls = [r for r in records if r["tool"] == "grok"]
+            records = [
+                json.loads(p.read_text(encoding="utf-8"))
+                for p in sorted(log_dir.glob("*.json"))
+            ]
+            codex_calls = sorted([r for r in records if r["tool"] == "codex"], key=lambda r: r["ts_ns"])
+            claude_calls = sorted([r for r in records if r["tool"] == "claude"], key=lambda r: r["ts_ns"])
+            grok_calls = sorted([r for r in records if r["tool"] == "grok"], key=lambda r: r["ts_ns"])
 
             self.assertEqual(len(codex_calls), 2)
             self.assertEqual(len(claude_calls), 2)

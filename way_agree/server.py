@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import errno
 import json
+import os
 import secrets
 import threading
 import time
@@ -104,7 +105,7 @@ def _state_signature(board_dir: Path) -> tuple[int, int]:
 
 
 class WayAgreeServer(ThreadingHTTPServer):
-    allow_reuse_address = True
+    allow_reuse_address = os.name != "nt"
     daemon_threads = True
 
     def __init__(
@@ -461,7 +462,7 @@ def create_server(
         try:
             return WayAgreeServer(("127.0.0.1", candidate), bdir, auth_token=auth_token, read_only=read_only)
         except OSError as exc:
-            if exc.errno == errno.EADDRINUSE:
+            if exc.errno in (errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", 10048)):
                 last_err = exc
                 continue
             raise
