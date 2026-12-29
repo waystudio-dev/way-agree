@@ -18,6 +18,13 @@ CODEX_SHIM = """#!{python}
 import json, os, sys
 from pathlib import Path
 
+for _s in (sys.stdin, sys.stdout):
+    if hasattr(_s, "reconfigure"):
+        try:
+            _s.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
 args = sys.argv[1:]
 prompt = sys.stdin.read()
 log_path = Path(os.environ["WA_SHIM_LOG"])
@@ -50,6 +57,13 @@ CLAUDE_SHIM = """#!{python}
 import json, os, sys
 from pathlib import Path
 
+for _s in (sys.stdin, sys.stdout):
+    if hasattr(_s, "reconfigure"):
+        try:
+            _s.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
 args = sys.argv[1:]
 prompt = sys.stdin.read()
 log_path = Path(os.environ["WA_SHIM_LOG"])
@@ -80,6 +94,13 @@ GROK_SHIM = """#!{python}
 import json, os, sys
 from pathlib import Path
 
+for _s in (sys.stdin, sys.stdout):
+    if hasattr(_s, "reconfigure"):
+        try:
+            _s.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
 args = sys.argv[1:]
 prompt = args[args.index("-p") + 1] if "-p" in args else ""
 log_path = Path(os.environ["WA_SHIM_LOG"])
@@ -104,9 +125,17 @@ print(json.dumps({{"text": text}}))
 """
 
 
-def _write_exec(path: Path, content: str) -> None:
+def _write_exec(bin_dir: Path, name: str, content: str) -> Path:
+    if os.name == "nt":
+        py_path = bin_dir / f"{name}.py"
+        py_path.write_text(content, encoding="utf-8")
+        cmd_path = bin_dir / f"{name}.cmd"
+        cmd_path.write_text(f'@echo off\r\n"{sys.executable}" "%~dp0{name}.py" %*\r\n', encoding="utf-8")
+        return cmd_path
+    path = bin_dir / name
     path.write_text(content, encoding="utf-8")
     path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    return path
 
 
 class TestCliE2E(unittest.TestCase):
@@ -119,13 +148,10 @@ class TestCliE2E(unittest.TestCase):
             board_dir = root / "board"
 
             shim_map = {
-                "codex": bin_dir / "codex",
-                "claude": bin_dir / "claude",
-                "grok": bin_dir / "grok",
+                "codex": _write_exec(bin_dir, "codex", CODEX_SHIM.format(python=sys.executable)),
+                "claude": _write_exec(bin_dir, "claude", CLAUDE_SHIM.format(python=sys.executable)),
+                "grok": _write_exec(bin_dir, "grok", GROK_SHIM.format(python=sys.executable)),
             }
-            _write_exec(shim_map["codex"], CODEX_SHIM.format(python=sys.executable))
-            _write_exec(shim_map["claude"], CLAUDE_SHIM.format(python=sys.executable))
-            _write_exec(shim_map["grok"], GROK_SHIM.format(python=sys.executable))
 
             def fake_find_binary(name: str, extra_dirs: tuple[str, ...] = ()) -> str | None:
                 candidate = shim_map.get(name)
@@ -223,6 +249,7 @@ class TestCliE2E(unittest.TestCase):
         repo_root = Path(__file__).resolve().parent.parent
         env = dict(os.environ)
         env["PYTHONPATH"] = str(repo_root)
+        env["PYTHONUTF8"] = "1"
         with tempfile.TemporaryDirectory() as tmp:
             demo = subprocess.run(
                 [sys.executable, "-m", "way_agree", "ask", "--demo", "--json"],
@@ -230,6 +257,8 @@ class TestCliE2E(unittest.TestCase):
                 env=env,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=30,
             )
             self.assertEqual(demo.returncode, 2, msg=demo.stderr)
@@ -243,6 +272,8 @@ class TestCliE2E(unittest.TestCase):
                 env=env,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=30,
             )
             self.assertEqual(fix.returncode, 2, msg=fix.stderr)

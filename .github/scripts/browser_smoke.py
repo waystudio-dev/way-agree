@@ -1,0 +1,112 @@
+"""Headless Chromium UI smoke test for WayAgree (CI only, zero runtime dependency)."""
+
+from __future__ import annotations
+
+import tempfile
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from playwright.sync_api import sync_playwright
+
+from way_agree import cli, server
+
+
+def main() -> None:
+    with tempfile.TemporaryDirectory(prefix="wayagree_browser_") as tmp:
+        bdir = Path(tmp)
+        rc = cli.main(["ask", "--demo", "--board-dir", str(bdir)])
+        assert rc == 2, f"Expected exit code 2 from demo debate, got {rc}"
+
+        srv, url = server.start_server_background(bdir, port=0, open_browser=False)
+        parsed = urlsplit(url)
+        origin = f"{parsed.scheme}://{parsed.netloc}"
+
+        page_errors: list[str] = []
+        console_errors: list[str] = []
+        http_errors: list[str] = []
+
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True)
+                context = browser.new_context(viewport={"width": 1440, "height": 900})
+                context.grant_permissions(["clipboard-read", "clipboard-write"], origin=origin)
+                page = context.new_page()
+
+                page.on("pageerror", lambda err: page_errors.append(str(err)))
+                page.on(
+                    "console",
+                    lambda msg: console_errors.append(msg.text) if msg.type == "error" else None,
+                )
+                page.on(
+                    "response",
+                    lambda resp: http_errors.append(f"{resp.status} {resp.url}") if resp.status >= 400 else None,
+                )
+
+                page.goto(url, wait_until="domcontentloaded", timeout=15000)
+                page.wait_for_selector("#decision-panel:not(.hidden)", timeout=10000)
+                page.wait_for_function(
+                    "() => (document.getElementById('dc-headline')?.textContent || '').trim().length > 0",
+                    timeout=10000,
+                )
+
+                dc_index_zh = page.locator("#dc-index").inner_text().strip()
+                assert dc_index_zh == "01 // 裁决结论", f"Unexpected ZH dc-index: {dc_index_zh!r}"
+
+                roster_count = page.locator("#roster .roster-row").count()
+                assert roster_count == 3, f"Expected 3 roster rows, got {roster_count}"
+
+                entry_count = page.locator("#rounds-container article.entry").count()
+                assert entry_count >= 3, f"Expected >=3 round entries, got {entry_count}"
+
+                # Switch to English and verify live i18n update
+                page.locator('#lang-toggle button[data-lang="en"]').click()
+                dc_index_en = page.locator("#dc-index").inner_text().strip()
+                handoff_en = page.locator("#lbl-handoff-title").inner_text().strip()
+                assert dc_index_en == "01 // VERDICT", f"Unexpected EN dc-index: {dc_index_en!r}"
+                assert handoff_en == "Agent Handoff Brief", f"Unexpected EN handoff title: {handoff_en!r}"
+
+                # Switch back to Chinese
+                page.locator('#lang-toggle button[data-lang="zh"]').click()
+                dc_index_back = page.locator("#dc-index").inner_text().strip()
+                assert dc_index_back == "01 // 裁决结论", f"Unexpected restored ZH dc-index: {dc_index_back!r}"
+
+                # Expand AGENT_BRIEF drawer and test clipboard copy
+                page.locator("#handoff-details summary").click()
+                brief_text = page.locator("#agent-brief-text").inner_text()
+                assert "WAYAGREE_HANDOFF" in brief_text, f"Missing WAYAGREE_HANDOFF in brief: {brief_text!r}"
+
+                page.locator("#btn-copy-brief").click()
+                page.wait_for_timeout(150)
+                copied = page.evaluate("() => navigator.clipboard.readText()")
+                assert "WAYAGREE_HANDOFF" in copied, f"Clipboard missing WAYAGREE_HANDOFF: {copied!r}"
+
+                # Expand brief & scope disclosure
+                page.locator("#brief-details summary").click()
+                brief_body = page.locator("#brief-body")
+                assert brief_body.is_visible(), "Expected #brief-body to be visible after toggle"
+                assert brief_body.inner_text().strip(), "Expected #brief-body to be non-empty"
+
+                # Desktop horizontal overflow check (1440x900)
+                desktop_ok = page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 2")
+                assert desktop_ok, "Horizontal overflow detected at 1440x900"
+
+                # Mobile horizontal overflow check (390x844)
+                page.set_viewport_size({"width": 390, "height": 844})
+                page.wait_for_timeout(200)
+                mobile_ok = page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 2")
+                assert mobile_ok, "Horizontal overflow detected at 390x844"
+
+                assert not page_errors, f"Page errors: {page_errors}"
+                assert not console_errors, f"Console errors: {console_errors}"
+                assert not http_errors, f"HTTP errors: {http_errors}"
+
+                browser.close()
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    print("BROWSER_UI_E2E_OK")
+
+
+if __name__ == "__main__":
+    main()

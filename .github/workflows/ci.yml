@@ -6,11 +6,24 @@ on:
   pull_request:
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
+  cross-os-tests:
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        include:
+          - os: ubuntu-latest
+            python-version: "3.10"
+          - os: ubuntu-latest
+            python-version: "3.11"
+          - os: ubuntu-latest
+            python-version: "3.12"
+          - os: ubuntu-latest
+            python-version: "3.13"
+          - os: macos-latest
+            python-version: "3.12"
+          - os: windows-latest
+            python-version: "3.12"
 
     steps:
       - uses: actions/checkout@v4
@@ -24,20 +37,104 @@ jobs:
 
       - name: Offline CLI smoke checks (expect exit code 2)
         run: |
-          set +e
-          python -m way_agree ask --demo
-          rc1=$?
-          python -m way_agree review --fixture fake-citation
-          rc2=$?
-          python -m way_agree check --fixture fake-citation
-          rc3=$?
-          set -e
-          test "$rc1" -eq 2
-          test "$rc2" -eq 2
-          test "$rc3" -eq 2
+          python -c "import subprocess, sys; cmds=[['ask','--demo'],['review','--fixture','fake-citation'],['check','--fixture','fake-citation']]; rcs=[(c, subprocess.run([sys.executable,'-m','way_agree',*c]).returncode) for c in cmds]; print(rcs); assert all(rc==2 for _,rc in rcs), rcs"
 
-      - name: Verify package install
+  clean-wheel-install:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build wheel
+        run: python -m pip wheel --no-deps -w dist .
+
+      - name: Verify clean-room install from empty directory
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, os, subprocess, sys, tempfile, venv
+          from pathlib import Path
+
+          repo_root = Path.cwd()
+          wheels = list((repo_root / "dist").glob("way_agree-*.whl"))
+          assert len(wheels) == 1, f"Expected 1 wheel, found {wheels}"
+          wheel = wheels[0].resolve()
+
+          with tempfile.TemporaryDirectory(prefix="wayagree_clean_") as tmp:
+              empty_dir = Path(tmp) / "empty_user_dir"
+              empty_dir.mkdir()
+              venv_dir = Path(tmp) / "venv"
+              venv.create(venv_dir, with_pip=True)
+
+              bin_dir = venv_dir / ("Scripts" if os.name == "nt" else "bin")
+              vpy = bin_dir / ("python.exe" if os.name == "nt" else "python")
+              vcli = bin_dir / ("way-agree.exe" if os.name == "nt" else "way-agree")
+
+              subprocess.run(
+                  [str(vpy), "-m", "pip", "install", "--no-index", "--no-deps", str(wheel)],
+                  cwd=empty_dir,
+                  check=True,
+              )
+
+              env = dict(os.environ)
+              env["PYTHONUTF8"] = "1"
+
+              demo = subprocess.run(
+                  [str(vcli), "ask", "--demo", "--json"],
+                  cwd=empty_dir, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
+              )
+              assert demo.returncode == 2, (demo.returncode, demo.stderr)
+              demo_obj = json.loads(demo.stdout)
+              assert "decision_card" in demo_obj and demo_obj["decision_card"].get("agent_brief"), demo_obj
+
+              rev = subprocess.run(
+                  [str(vcli), "review", "--fixture", "fake-citation"],
+                  cwd=empty_dir, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
+              )
+              assert rev.returncode == 2, (rev.returncode, rev.stderr)
+
+              chk = subprocess.run(
+                  [str(vcli), "check", "--fixture", "fake-citation", "--json"],
+                  cwd=empty_dir, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
+              )
+              assert chk.returncode == 2, (chk.returncode, chk.stderr)
+              chk_obj = json.loads(chk.stdout)
+              assert chk_obj.get("unsupported", 0) > 0, chk_obj
+
+              asset_check = """
+          import importlib.resources as res
+          import way_agree
+          web = res.files(way_agree).joinpath("web")
+          for name in ("index.html", "app.js", "app.css", "tokens.css", "way-mark.svg", "way-wordmark.svg"):
+              assert web.joinpath(name).is_file(), f"Missing web asset: {name}"
+          print("CLEAN_WHEEL_ASSETS_OK", way_agree.__version__)
+          """
+              subprocess.run([str(vpy), "-c", asset_check], cwd=empty_dir, env=env, check=True)
+          PY
+
+  browser-ui-e2e:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install WayAgree and Playwright Chromium
         run: |
           python -m pip install --no-deps .
-          way-agree --help > /dev/null
-          python -c "import way_agree; print(way_agree.__version__)"
+          python -m pip install playwright
+          python -m playwright install chromium
+
+      - name: Run headless Chromium UI smoke test
+        run: python .github/scripts/browser_smoke.py
