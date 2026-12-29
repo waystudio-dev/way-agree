@@ -129,9 +129,7 @@ def _write_exec(bin_dir: Path, name: str, content: str) -> Path:
     if os.name == "nt":
         py_path = bin_dir / f"{name}.py"
         py_path.write_text(content, encoding="utf-8")
-        cmd_path = bin_dir / f"{name}.cmd"
-        cmd_path.write_text(f'@echo off\r\n"{sys.executable}" "%~dp0{name}.py" %*\r\n', encoding="utf-8")
-        return cmd_path
+        return py_path
     path = bin_dir / name
     path.write_text(content, encoding="utf-8")
     path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
@@ -157,9 +155,18 @@ class TestCliE2E(unittest.TestCase):
                 candidate = shim_map.get(name)
                 return str(candidate) if candidate and candidate.is_file() else None
 
+            shim_paths = {str(p) for p in shim_map.values()}
+            orig_run_sub = adapters._run_subprocess
+
+            def fake_run_sub(cmd, **kwargs):
+                if os.name == "nt" and cmd and str(cmd[0]) in shim_paths:
+                    cmd = [sys.executable, *cmd]
+                return orig_run_sub(cmd, **kwargs)
+
             buf = io.StringIO()
             with mock.patch.dict(os.environ, {"WA_SHIM_LOG": str(log_path)}), \
                  mock.patch.object(adapters, "find_binary", side_effect=fake_find_binary), \
+                 mock.patch.object(adapters, "_run_subprocess", side_effect=fake_run_sub), \
                  redirect_stdout(buf):
                 rc = cli.main(
                     [

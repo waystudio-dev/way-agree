@@ -168,6 +168,44 @@ def require_open(state: Dict[str, Any]) -> None:
         raise ValueError(f"Board is {status}. Run `way-agree reopen` before making further changes.")
 
 
+def _pid_is_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        import ctypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
+        kernel32.OpenProcess.restype = ctypes.c_void_p
+        kernel32.GetExitCodeProcess.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+        kernel32.GetExitCodeProcess.restype = ctypes.c_int
+        kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+        kernel32.CloseHandle.restype = ctypes.c_int
+
+        PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+        STILL_ACTIVE = 259
+        ERROR_ACCESS_DENIED = 5
+        handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+        if not handle:
+            return ctypes.get_last_error() == ERROR_ACCESS_DENIED
+        try:
+            exit_code = ctypes.c_uint32(0)
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+                return True
+            return exit_code.value == STILL_ACTIVE
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
 def is_live_thinking_active(info: Any, stale_after_s: float = 1800.0) -> bool:
     """Return True only if a live THINKING entry is fresh (respecting its timeout_s) and its owning PID is alive."""
     if not isinstance(info, dict) or info.get("status") != "THINKING":
@@ -180,15 +218,8 @@ def is_live_thinking_active(info: Any, stale_after_s: float = 1800.0) -> bool:
     if isinstance(ts_epoch, (int, float)) and (time.time() - float(ts_epoch)) > max_age:
         return False
     pid = info.get("pid")
-    if isinstance(pid, int) and pid > 0:
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            return False
-        except PermissionError:
-            pass
-        except OSError:
-            return False
+    if isinstance(pid, int) and pid > 0 and not _pid_is_alive(pid):
+        return False
     return True
 
 

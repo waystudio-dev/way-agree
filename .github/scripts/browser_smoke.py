@@ -28,7 +28,7 @@ def main() -> None:
         try:
             with sync_playwright() as p:
                 browser = p.chromium.launch(headless=True)
-                context = browser.new_context(viewport={"width": 1440, "height": 900})
+                context = browser.new_context(viewport={"width": 1440, "height": 900}, locale="en-US")
                 context.grant_permissions(["clipboard-read", "clipboard-write"], origin=origin)
                 page = context.new_page()
 
@@ -49,8 +49,10 @@ def main() -> None:
                     timeout=10000,
                 )
 
-                dc_index_zh = page.locator("#dc-index").inner_text().strip()
-                assert dc_index_zh == "01 // 裁决结论", f"Unexpected ZH dc-index: {dc_index_zh!r}"
+                dc_index_en_init = page.locator("#dc-index").inner_text().strip()
+                handoff_en_init = page.locator("#lbl-handoff-title").inner_text().strip()
+                assert dc_index_en_init == "01 // VERDICT", f"Unexpected initial EN dc-index: {dc_index_en_init!r}"
+                assert handoff_en_init == "Agent Handoff Brief", f"Unexpected initial EN handoff title: {handoff_en_init!r}"
 
                 roster_count = page.locator("#roster .roster-row").count()
                 assert roster_count == 3, f"Expected 3 roster rows, got {roster_count}"
@@ -58,17 +60,17 @@ def main() -> None:
                 entry_count = page.locator("#rounds-container article.entry").count()
                 assert entry_count >= 3, f"Expected >=3 round entries, got {entry_count}"
 
-                # Switch to English and verify live i18n update
-                page.locator('#lang-toggle button[data-lang="en"]').click()
-                dc_index_en = page.locator("#dc-index").inner_text().strip()
-                handoff_en = page.locator("#lbl-handoff-title").inner_text().strip()
-                assert dc_index_en == "01 // VERDICT", f"Unexpected EN dc-index: {dc_index_en!r}"
-                assert handoff_en == "Agent Handoff Brief", f"Unexpected EN handoff title: {handoff_en!r}"
-
-                # Switch back to Chinese
+                # Switch to Chinese and verify live i18n update
                 page.locator('#lang-toggle button[data-lang="zh"]').click()
+                dc_index_zh = page.locator("#dc-index").inner_text().strip()
+                handoff_zh = page.locator("#lbl-handoff-title").inner_text().strip()
+                assert dc_index_zh == "01 // 裁决结论", f"Unexpected ZH dc-index: {dc_index_zh!r}"
+                assert handoff_zh == "交接给正在干活的 AI", f"Unexpected ZH handoff title: {handoff_zh!r}"
+
+                # Switch back to English
+                page.locator('#lang-toggle button[data-lang="en"]').click()
                 dc_index_back = page.locator("#dc-index").inner_text().strip()
-                assert dc_index_back == "01 // 裁决结论", f"Unexpected restored ZH dc-index: {dc_index_back!r}"
+                assert dc_index_back == "01 // VERDICT", f"Unexpected restored EN dc-index: {dc_index_back!r}"
 
                 # Expand AGENT_BRIEF drawer and test clipboard copy
                 page.locator("#handoff-details summary").click()
