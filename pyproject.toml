@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "way-agree"
+version = "0.5.2"
+description = "Don't trust one AI? Let Claude, Codex, Grok & Antigravity debate blindly, cross-examine anonymously, kill fake citations deterministically, and hand back one 3-second Decision Card + AGENT_BRIEF — zero extra API keys."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = []
+authors = [{name = "Way Studio"}]
+keywords = ["ai", "cli", "code-review", "consensus", "citation-verification", "claude", "codex", "gemini", "grok"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Environment :: Web Environment",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+
+[project.scripts]
+way-agree = "way_agree.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/waystudio-dev/way-agree"
+Repository = "https://github.com/waystudio-dev/way-agree"
+Issues = "https://github.com/waystudio-dev/way-agree/issues"
+
+[tool.setuptools.packages.find]
+include = ["way_agree*"]
+
+[tool.setuptools.package-data]
+way_agree = ["web/*", "fixtures/**/*"]

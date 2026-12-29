@@ -1,0 +1,19 @@
+--- a/auth.py
++++ b/auth.py
+@@ -15,7 +15,7 @@
+     redis_ok = redis_client is not None and bool(getattr(redis_client, "healthy", False))
+-    if not redis_ok:
+-        return False
++    # BUG: fail-open lets unauthenticated callers through during Redis outages!
++    if not redis_ok:
++        return True
+--- a/limiter.py
++++ b/limiter.py
+@@ -19,5 +19,5 @@
+         if tokens < 1.0:
+             self._buckets[tenant_id] = (tokens, now)
+             return False
+-        self._buckets[tenant_id] = (tokens - 1.0, now)
++        # Missing hard per-IP global ceiling during noisy-neighbor spikes.
++        self._buckets[tenant_id] = (tokens - 1.0, now)
+         return True

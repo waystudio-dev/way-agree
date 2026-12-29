@@ -1,0 +1,986 @@
+(function () {
+  "use strict";
+
+  const params = new URLSearchParams(window.location.search);
+  const TOKEN = params.get("token") || "";
+
+  const I18N = {
+    zh: {
+      htmlLang: "zh-CN",
+      missingToken: "链接缺少 ?token= 参数",
+      dcIndex: "01 // 裁决结论",
+      nextStep: "下一步",
+      tradeoff: "权衡",
+      rejectedHead: "已拦截的假引用",
+      handoffTitle: "交接给正在干活的 AI",
+      copyBrief: "复制",
+      copiedBrief: "已复制",
+      briefSummary: "评审背景与代码范围",
+      notesHead: "备忘（不计票）",
+      roundLabel: (n) => `02 // 第 ${n} 轮`,
+      roundShort: (n) => `第 ${n} 轮`,
+      modeReview: "评审",
+      modeVote: "投票",
+      composerPlaceholder: "输入补充说明或下一轮要追问的问题...",
+      addNote: "加备忘",
+      startRound: (n) => `发起第 ${n} 轮`,
+      running: "运行中...",
+      roster: "参与席位",
+      generateCard: "生成结论卡",
+      strictLock: "全票锁定",
+      receipt: "费用与节省",
+      details: "技术明细与本机工具",
+      mActual: "实际发送",
+      mBaseline: "全量重发基线",
+      mTok: "省下估算",
+      mUsd: "API 折算",
+      mCov: "用量回报",
+      localClis: "本机 AI 工具",
+      retry: "重试",
+      liveConn: "实时同步",
+      reconnecting: "重连中",
+      unauthorized: "未授权",
+      connErr: (s) => `错误 ${s}`,
+      closedNotice: "看板已关闭，运行 way-agree reopen 可重新开启新一轮。",
+      emptyRounds: "暂无评审记录，可在下方发起第一轮或运行 way-agree review。",
+      runningStrip: (r, names) => `第 ${r} 轮运行中：${names}...`,
+      bgError: (e) => `后台错误：${e}`,
+      resumed: "复用会话",
+      proofVerified: "已核实",
+      proofRelocated: (from, to) => `行号纠偏 ${from}→${to}`,
+      proofKilled: "假引用已作废",
+      sumVerified: (n) => `${n} 项已核实`,
+      sumKilled: (n) => `${n} 条假引用拦截`,
+      sumApproved: (n) => `${n} 席通过`,
+      receiptZero: "额外花费 $0 · 复用已有订阅",
+      receiptSaved: (tok, usd) => `额外花费 $0 · 少发约 ${tok} tokens（折合 ${usd}）`,
+      receiptExtra: (tok, usd) => `额外花费 $0 · 补发约 ${tok} tokens（折合 ${usd}）`,
+      receiptTag: (r, t) => ` · ${r}/${t} 复用会话`,
+      lockOk: (n) => `全部 ${n} 席一致通过，无已核实问题。`,
+      lockReadOnly: "只读视图",
+      lockClosed: (st) => `当前状态：${st}`,
+      fbNeedNote: "请先输入内容。",
+      fbNoteAdded: "已添加备忘（不计票）。",
+      fbStarted: (m) => `已发起${m === "vote" ? "投票" : "评审"}轮...`,
+      fbLocked: "已全票锁定。",
+      fbFinalized: "已生成结论卡。",
+      fbRetry: (name) => `正在重试 ${name}...`,
+      missingCli: "未安装",
+      boardStatus: {
+        OPEN: { label: "评审中", dot: "dot-blue", cls: "chip" },
+        FINALIZED: { label: "已出结论", dot: "dot-muted", cls: "chip" },
+        LOCKED: { label: "已锁定", dot: "dot-blue", cls: "chip chip-primary" },
+      },
+      verdictStatus: {
+        PASS: { label: "可以推进", dot: "dot-green", cls: "chip" },
+        DO_NOT_SHIP: { label: "先修再发", dot: "dot-red", cls: "chip" },
+        NEEDS_DECISION: { label: "需你拍板", dot: "dot-amber", cls: "chip" },
+        INCOMPLETE: { label: "未完成", dot: "dot-red", cls: "chip" },
+      },
+      seatStatus: {
+        THINKING: { label: "思考中", dot: "dot-green" },
+        SIGN_OFF: { label: "通过", dot: "dot-green" },
+        VETO: { label: "反对", dot: "dot-red" },
+        ERROR: { label: "失败", dot: "dot-red" },
+        INVALID_REF: { label: "引用作废", dot: "dot-amber" },
+        OPEN: { label: "待定", dot: "dot-muted" },
+        PENDING: { label: "等待中", dot: "dot-muted" },
+      },
+      modeName: {
+        review: "REVIEW · 评审",
+        vote: "VOTE · 投票",
+        manual: "MANUAL · 手动",
+      },
+      translateReason(raw) {
+        const s = String(raw || "");
+        let m;
+        if ((m = s.match(/^([^:]+):\s*line\s+(\d+)\s+out of range\s*\(file has\s+(\d+)\s+lines\)\.?$/i))) {
+          return `${m[1]} 第 ${m[2]} 行超出范围（文件共 ${m[3]} 行）`;
+        }
+        if ((m = s.match(/^([^:]+):\s*range\s+(\d+-\d+)\s+out of range\s*\(file has\s+(\d+)\s+lines\)\.?$/i))) {
+          return `${m[1]} 第 ${m[2]} 行超出范围（文件共 ${m[3]} 行）`;
+        }
+        if ((m = s.match(/^File '([^']+)' not found in reviewed snapshot\.?$/i))) {
+          return `本次评审代码中不存在文件 ${m[1]}`;
+        }
+        if ((m = s.match(/^Quoted snippet `[^`]*` not found near cited line\(s\)\.?$/i))) {
+          return "引用片段与该行源码不匹配";
+        }
+        if ((m = s.match(/^Quoted snippet `[^`]*` not found in ([^\s]+)\s*\(may be a suggested fix/i))) {
+          return `代码片段未在 ${m[1]} 中出现（可能是建议写法）`;
+        }
+        if (/beyond captured snapshot window/i.test(s)) {
+          return "超出前 2000 行快照范围，未核实";
+        }
+        return s;
+      },
+      blockReason(raw) {
+        if (!raw) return "等待席位完成...";
+        let m;
+        if ((m = raw.match(/(\d+)\s+verified objection\(s\) pending \((.+)\)/))) {
+          return `${m[1]} 条已核实反对意见待处理：${m[2]}`;
+        }
+        if ((m = raw.match(/(\d+)\s+seat\(s\) failed \((.+)\)/))) {
+          return `${m[1]} 席运行失败：${m[2]}`;
+        }
+        if ((m = raw.match(/(\d+)\s+seat\(s\) pending \((.+)\)/))) {
+          return `${m[1]} 席等待中：${m[2]}`;
+        }
+        if ((m = raw.match(/(\d+)\s+seat\(s\) still OPEN \((.+)\)/))) {
+          return `${m[1]} 席尚未表态：${m[2]}`;
+        }
+        if ((m = raw.match(/Incomplete coverage \((\d+) gap\(s\)\): (.+)/))) {
+          return `代码未完整覆盖（${m[1]} 处）：${m[2]}`;
+        }
+        return raw;
+      },
+      headline(verdict, raw, dc, codeAccess) {
+        const s = String(raw || "");
+        if (dc && dc.synthesized_by) return s;
+        const issues = (dc.verified_issues || []).length;
+        const killed = (dc.rejected_citations || []).length;
+        if (verdict === "DO_NOT_SHIP" && s.startsWith("Do not ship yet")) {
+          const head = codeAccess ? "先修再发" : "仍有分歧";
+          const unit = codeAccess ? `项问题已核实` : `条反对意见待确认`;
+          return killed ? `${head}：${issues} ${unit}，${killed} 条假引用已拦截` : `${head}：${issues} ${unit}`;
+        }
+        if (verdict === "PASS" && s.startsWith("Safe to proceed")) {
+          return killed ? `可以推进：全员一致通过（已拦截 ${killed} 条假引用）` : "可以推进：全员一致通过，无已核实问题";
+        }
+        if (verdict === "INCOMPLETE" && s.startsWith("Cannot decide yet")) {
+          return "未完成：有席位失败或超时，请先重试";
+        }
+        if (verdict === "NEEDS_DECISION" && s.startsWith("Partial coverage")) {
+          return "覆盖不全：部分代码或提示词被截断，需人工复核";
+        }
+        if (verdict === "NEEDS_DECISION" && s.startsWith("Needs your call")) {
+          return "需你拍板：无硬性阻断，请复核待定意见";
+        }
+        return s;
+      },
+      nextStepText(verdict, raw, dc, codeAccess) {
+        const s = String(raw || "");
+        if (dc && dc.synthesized_by) return s;
+        if (s.startsWith("Fix before merging: ")) {
+          const body = s.slice("Fix before merging: ".length);
+          return `${codeAccess ? "先处理：" : "重点确认："}${body}`;
+        }
+        if (s === "Proceed with merge or implementation.") {
+          return codeAccess ? "可以合入或继续实施。" : "可以按结论推进。";
+        }
+        if (s === "Proceed with the reviewed proposal/patch.") {
+          return codeAccess ? "可以按评审结果合入或实施。" : "可以按讨论结论推进。";
+        }
+        if (s.startsWith("Retry failed seat(s)")) {
+          return "点失败席位旁的「重试」，完成后重新生成结论卡。";
+        }
+        if (s.startsWith("Review omitted/truncated items manually: ")) {
+          return `请人工补看被截断/跳过的内容：${s.slice("Review omitted/truncated items manually: ".length)}`;
+        }
+        if (s === "Skim the open remarks below and confirm whether to proceed.") {
+          return "浏览下方待定意见，确认无风险即可继续。";
+        }
+        return s;
+      },
+    },
+    en: {
+      htmlLang: "en",
+      missingToken: "Missing ?token= in URL",
+      dcIndex: "01 // VERDICT",
+      nextStep: "Next",
+      tradeoff: "Trade-off",
+      rejectedHead: "Fake citations killed",
+      handoffTitle: "Agent Handoff Brief",
+      copyBrief: "Copy",
+      copiedBrief: "Copied",
+      briefSummary: "Brief & scope",
+      notesHead: "Notes (non-voting)",
+      roundLabel: (n) => `02 // ROUND ${n}`,
+      roundShort: (n) => `Round ${n}`,
+      modeReview: "review",
+      modeVote: "vote",
+      composerPlaceholder: "Add context or a follow-up question for the next round...",
+      addNote: "Add note",
+      startRound: (n) => `Start round ${n}`,
+      running: "Running...",
+      roster: "Seats",
+      generateCard: "Update verdict",
+      strictLock: "Strict lock",
+      receipt: "Cost & savings",
+      details: "Details & local CLIs",
+      mActual: "Actual sent",
+      mBaseline: "Full resend baseline",
+      mTok: "Est. avoided",
+      mUsd: "Ref. API equiv.",
+      mCov: "Usage reported",
+      localClis: "Local AI CLIs",
+      retry: "Retry",
+      liveConn: "live",
+      reconnecting: "reconnecting",
+      unauthorized: "unauthorized",
+      connErr: (s) => `err ${s}`,
+      closedNotice: "Board is closed. Run way-agree reopen to start a new version.",
+      emptyRounds: "No rounds yet. Start a round below or run way-agree review.",
+      runningStrip: (r, names) => `Round ${r} running: ${names}...`,
+      bgError: (e) => `Background error: ${e}`,
+      resumed: "resumed",
+      proofVerified: "Verified",
+      proofRelocated: (from, to) => `Relocated ${from}→${to}`,
+      proofKilled: "Killed",
+      sumVerified: (n) => `${n} verified`,
+      sumKilled: (n) => `${n} fake killed`,
+      sumApproved: (n) => `${n} approved`,
+      receiptZero: "Extra spend $0 · existing subscriptions",
+      receiptSaved: (tok, usd) => `Extra spend $0 · avoided ~${tok} tokens (${usd} ref)`,
+      receiptExtra: (tok, usd) => `Extra spend $0 · resent ~${tok} extra tokens (${usd} ref)`,
+      receiptTag: (r, t) => ` · ${r}/${t} resumed`,
+      lockOk: (n) => `All ${n} seats agreed with 0 verified issues.`,
+      lockReadOnly: "Read-only viewer.",
+      lockClosed: (st) => `Status: ${st}`,
+      fbNeedNote: "Enter a note first.",
+      fbNoteAdded: "Added non-voting note.",
+      fbStarted: (m) => `Started ${m} round...`,
+      fbLocked: "Locked unanimously.",
+      fbFinalized: "Updated verdict card.",
+      fbRetry: (name) => `Retrying ${name}...`,
+      missingCli: "missing",
+      boardStatus: {
+        OPEN: { label: "OPEN", dot: "dot-blue", cls: "chip" },
+        FINALIZED: { label: "FINALIZED", dot: "dot-muted", cls: "chip" },
+        LOCKED: { label: "LOCKED", dot: "dot-blue", cls: "chip chip-primary" },
+      },
+      verdictStatus: {
+        PASS: { label: "PASS", dot: "dot-green", cls: "chip" },
+        DO_NOT_SHIP: { label: "DO_NOT_SHIP", dot: "dot-red", cls: "chip" },
+        NEEDS_DECISION: { label: "NEEDS_DECISION", dot: "dot-amber", cls: "chip" },
+        INCOMPLETE: { label: "INCOMPLETE", dot: "dot-red", cls: "chip" },
+      },
+      seatStatus: {
+        THINKING: { label: "Running", dot: "dot-green" },
+        SIGN_OFF: { label: "Approved", dot: "dot-green" },
+        VETO: { label: "Blocked", dot: "dot-red" },
+        ERROR: { label: "Error", dot: "dot-red" },
+        INVALID_REF: { label: "Invalid ref", dot: "dot-amber" },
+        OPEN: { label: "Open", dot: "dot-muted" },
+        PENDING: { label: "Pending", dot: "dot-muted" },
+      },
+      modeName: {
+        review: "REVIEW",
+        vote: "VOTE",
+        manual: "MANUAL",
+      },
+      translateReason(raw) {
+        return String(raw || "");
+      },
+      blockReason(raw) {
+        return raw || "Waiting for seats...";
+      },
+      headline(_verdict, raw) {
+        return raw || "";
+      },
+      nextStepText(_verdict, raw) {
+        return raw || "";
+      },
+    },
+  };
+
+  function resolveInitialLang() {
+    const q = (params.get("lang") || "").toLowerCase();
+    if (q === "zh" || q === "en") return q;
+    try {
+      const saved = localStorage.getItem("wayagree_lang");
+      if (saved === "zh" || saved === "en") return saved;
+    } catch (_e) {
+      // ignore
+    }
+    return (navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
+  }
+
+  let LANG = resolveInitialLang();
+  let lastSnap = null;
+  let connStateKey = "reconnecting";
+
+  function t() {
+    return I18N[LANG] || I18N.zh;
+  }
+
+  function authUrl(path) {
+    if (!TOKEN) return path;
+    const sep = path.includes("?") ? "&" : "?";
+    return `${path}${sep}token=${encodeURIComponent(TOKEN)}`;
+  }
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function makeChip(label, dotCls, extraCls) {
+    const chip = el("span", extraCls || "chip");
+    chip.appendChild(el("i", `dot ${dotCls || "dot-muted"}`));
+    chip.appendChild(el("span", "", label));
+    return chip;
+  }
+
+  function setChip(node, label, dotCls, cls) {
+    node.className = cls || "chip";
+    node.innerHTML = "";
+    node.appendChild(el("i", `dot ${dotCls || "dot-muted"}`));
+    node.appendChild(el("span", "", label));
+  }
+
+  function seatStatusMeta(entry, liveItem, _roundNum, curVersion) {
+    const d = t();
+    if (liveItem && liveItem.status === "THINKING") {
+      return { key: "THINKING", ...d.seatStatus.THINKING };
+    }
+    if (!entry) return { key: "PENDING", ...d.seatStatus.PENDING };
+    if (curVersion && entry.resolution_version && Number(entry.resolution_version) !== Number(curVersion)) {
+      return { key: "PENDING", ...d.seatStatus.PENDING };
+    }
+    const vote = entry.vote || "OPEN";
+    if (vote === "OPEN" && entry.rejected_citations && entry.rejected_citations.length > 0) {
+      return { key: "INVALID_REF", ...d.seatStatus.INVALID_REF };
+    }
+    const meta = d.seatStatus[vote] || d.seatStatus.OPEN;
+    return { key: vote, ...meta };
+  }
+
+  function cleanDisplayBody(raw) {
+    const lines = String(raw || "").replace(/\r\n/g, "\n").split("\n");
+    const out = [];
+    for (const line of lines) {
+      const tr = line.trim();
+      if (/^`?(?:\*\*)?(FINAL_UNANIMOUS_SIGN_OFF|UNANIMOUS_SIGN_OFF)(?:\*\*)?`?$/.test(tr)) {
+        continue;
+      }
+      out.push(line.replace(/^(\s*(?:[-*]\s+)?)(?:\*\*)?VETO[A-Z0-9_.\-]*(?:\*\*)?\s*[:：]\s*(?:\*\*)?\s*/, "$1"));
+    }
+    return out.join("\n").trim();
+  }
+
+  function appendInline(parent, text) {
+    const pattern = /(`[^`]+`|\*\*[^*]+\*\*)/g;
+    let lastIndex = 0;
+    let match;
+    while ((match = pattern.exec(text)) !== null) {
+      if (match.index > lastIndex) {
+        parent.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+      }
+      const token = match[0];
+      if (token.startsWith("`")) {
+        parent.appendChild(el("code", "", token.slice(1, -1)));
+      } else {
+        parent.appendChild(el("strong", "", token.slice(2, -2)));
+      }
+      lastIndex = pattern.lastIndex;
+    }
+    if (lastIndex < text.length) {
+      parent.appendChild(document.createTextNode(text.slice(lastIndex)));
+    }
+  }
+
+  function renderMarkdown(container, raw) {
+    container.innerHTML = "";
+    const text = String(raw || "");
+    if (!text.trim()) return;
+    const lines = text.replace(/\r\n/g, "\n").split("\n");
+    let inFence = false;
+    let fenceBuf = [];
+    let listEl = null;
+
+    function flushList() {
+      if (listEl) {
+        container.appendChild(listEl);
+        listEl = null;
+      }
+    }
+
+    for (const line of lines) {
+      if (line.trim().startsWith("```")) {
+        flushList();
+        if (inFence) {
+          const pre = document.createElement("pre");
+          pre.appendChild(el("code", "", fenceBuf.join("\n")));
+          container.appendChild(pre);
+          fenceBuf = [];
+          inFence = false;
+        } else {
+          inFence = true;
+        }
+        continue;
+      }
+      if (inFence) {
+        fenceBuf.push(line);
+        continue;
+      }
+      const trimmed = line.trim();
+      if (!trimmed) {
+        flushList();
+        continue;
+      }
+      const listMatch = trimmed.match(/^[-*]\s+(.*)$/);
+      if (listMatch) {
+        if (!listEl) listEl = document.createElement("ul");
+        const li = document.createElement("li");
+        appendInline(li, listMatch[1]);
+        listEl.appendChild(li);
+        continue;
+      }
+      flushList();
+      if (/^#{1,3}\s+/.test(trimmed)) {
+        const p = document.createElement("p");
+        const h = el("strong", "");
+        appendInline(h, trimmed.replace(/^#+\s+/, ""));
+        p.appendChild(h);
+        container.appendChild(p);
+      } else {
+        const p = document.createElement("p");
+        appendInline(p, trimmed);
+        container.appendChild(p);
+      }
+    }
+    flushList();
+    if (inFence && fenceBuf.length) {
+      const pre = document.createElement("pre");
+      pre.appendChild(el("code", "", fenceBuf.join("\n")));
+      container.appendChild(pre);
+    }
+  }
+
+  function fmtInt(n) {
+    return Number(n || 0).toLocaleString();
+  }
+
+  function setFeedback(msg) {
+    document.getElementById("composer-feedback").textContent = msg || "";
+  }
+
+  function updateConnIndicator(stateKey, textOverride) {
+    connStateKey = stateKey;
+    const dot = document.getElementById("conn-dot");
+    const txt = document.getElementById("conn-text");
+    if (!dot || !txt) return;
+    if (stateKey === "live") {
+      dot.className = "dot dot-sm dot-green";
+      txt.textContent = textOverride || t().liveConn;
+    } else if (stateKey === "reconnecting") {
+      dot.className = "dot dot-sm dot-amber";
+      txt.textContent = textOverride || t().reconnecting;
+    } else {
+      dot.className = "dot dot-sm dot-red";
+      txt.textContent = textOverride || stateKey;
+    }
+  }
+
+  function applyStaticChrome() {
+    const d = t();
+    document.documentElement.lang = d.htmlLang;
+    document.querySelectorAll(".lang-btn").forEach((b) => {
+      b.classList.toggle("active", b.getAttribute("data-lang") === LANG);
+    });
+    document.getElementById("dc-index").textContent = d.dcIndex;
+    document.getElementById("lbl-next-step").textContent = d.nextStep;
+    document.getElementById("lbl-tradeoff").textContent = d.tradeoff;
+    document.getElementById("lbl-rejected-head").textContent = d.rejectedHead;
+    document.getElementById("lbl-handoff-title").textContent = d.handoffTitle;
+    document.getElementById("btn-copy-brief").textContent = d.copyBrief;
+    document.getElementById("lbl-brief-summary").textContent = d.briefSummary;
+    document.getElementById("lbl-notes-head").textContent = d.notesHead;
+    document.getElementById("btn-mode-review").textContent = d.modeReview;
+    document.getElementById("btn-mode-vote").textContent = d.modeVote;
+    document.getElementById("round-delta").placeholder = d.composerPlaceholder;
+    document.getElementById("btn-note").textContent = d.addNote;
+    document.getElementById("lbl-roster").textContent = d.roster;
+    document.getElementById("btn-finalize").textContent = d.generateCard;
+    document.getElementById("btn-lock").textContent = d.strictLock;
+    document.getElementById("lbl-receipt").textContent = d.receipt;
+    document.getElementById("lbl-details").textContent = d.details;
+    document.getElementById("lbl-m-actual").textContent = d.mActual;
+    document.getElementById("lbl-m-baseline").textContent = d.mBaseline;
+    document.getElementById("lbl-m-tok").textContent = d.mTok;
+    document.getElementById("lbl-m-usd").textContent = d.mUsd;
+    document.getElementById("lbl-m-cov").textContent = d.mCov;
+    document.getElementById("lbl-local-clis").textContent = d.localClis;
+    document.getElementById("closed-notice").textContent = d.closedNotice;
+    if (connStateKey === "live" || connStateKey === "reconnecting") {
+      updateConnIndicator(connStateKey);
+    }
+  }
+
+  async function postJson(url, payload) {
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-WayAgree-Token": TOKEN,
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+    return data;
+  }
+
+  function render(snap) {
+    lastSnap = snap;
+    const d = t();
+    applyStaticChrome();
+
+    document.title = `WayAgree — ${snap.title || "Review"}`;
+    document.getElementById("board-title").textContent = snap.title || "Untitled";
+
+    const stMeta = d.boardStatus[snap.status || "OPEN"] || d.boardStatus.OPEN;
+    setChip(document.getElementById("status-chip"), stMeta.label, stMeta.dot, stMeta.cls);
+
+    const errBanner = document.getElementById("error-banner");
+    if (snap.last_error) {
+      errBanner.textContent = d.bgError(snap.last_error);
+      errBanner.classList.remove("hidden");
+    } else {
+      errBanner.classList.add("hidden");
+    }
+
+    document.getElementById("link-board").href = authUrl("/api/board.md");
+    const linkRes = document.getElementById("link-res");
+    if (snap.resolution_available) {
+      linkRes.href = authUrl("/api/resolution.md");
+      linkRes.classList.remove("hidden");
+    } else {
+      linkRes.classList.add("hidden");
+    }
+
+    // Hero Decision Card
+    const dcPanel = document.getElementById("decision-panel");
+    const dc = snap.decision_card;
+    if (dc && dc.headline) {
+      dcPanel.classList.remove("hidden");
+      const vMeta = d.verdictStatus[dc.verdict] || { label: dc.verdict || "—", dot: "dot-muted", cls: "chip" };
+      setChip(document.getElementById("dc-verdict"), vMeta.label, vMeta.dot, vMeta.cls);
+      document.getElementById("dc-headline").textContent = d.headline(dc.verdict, dc.headline, dc, Boolean(snap.code_access));
+
+      // Summary dots strip (VI 3.0 7px dots)
+      const dotsWrap = document.getElementById("dc-summary-dots");
+      dotsWrap.innerHTML = "";
+      const vCnt = (dc.verified_issues || []).length;
+      const kCnt = (dc.rejected_citations || []).length;
+      const aCnt = (dc.agreed || []).length;
+      if (vCnt || kCnt || aCnt) {
+        dotsWrap.classList.remove("hidden");
+        if (vCnt) {
+          const item = el("span", "summary-dot-item");
+          item.appendChild(el("i", "dot dot-red"));
+          item.appendChild(el("span", "", d.sumVerified(vCnt)));
+          dotsWrap.appendChild(item);
+        }
+        if (kCnt) {
+          const item = el("span", "summary-dot-item");
+          item.appendChild(el("i", "dot dot-amber"));
+          item.appendChild(el("span", "", d.sumKilled(kCnt)));
+          dotsWrap.appendChild(item);
+        }
+        if (aCnt) {
+          const item = el("span", "summary-dot-item");
+          item.appendChild(el("i", "dot dot-green"));
+          item.appendChild(el("span", "", d.sumApproved(aCnt)));
+          dotsWrap.appendChild(item);
+        }
+      } else {
+        dotsWrap.classList.add("hidden");
+      }
+
+      const nextTxt = d.nextStepText(dc.verdict, dc.next_step, dc, Boolean(snap.code_access));
+      const nextRow = document.getElementById("dc-next-row");
+      if (nextTxt) {
+        document.getElementById("dc-next").textContent = nextTxt;
+        nextRow.classList.remove("hidden");
+      } else {
+        nextRow.classList.add("hidden");
+      }
+
+      const tradeoffRow = document.getElementById("dc-tradeoff-row");
+      const tradeoffTxt = String(dc.tradeoff || "").trim();
+      if (tradeoffTxt) {
+        document.getElementById("dc-tradeoff").textContent = tradeoffTxt;
+        tradeoffRow.classList.remove("hidden");
+      } else {
+        tradeoffRow.classList.add("hidden");
+      }
+
+      const rejPanel = document.getElementById("rejected-panel");
+      const rejList = document.getElementById("rejected-list");
+      rejList.innerHTML = "";
+      const rejected = dc.rejected_citations || [];
+      if (rejected.length) {
+        rejPanel.classList.remove("hidden");
+        for (const r of rejected) {
+          const li = document.createElement("li");
+          const ref = r.file_refs && r.file_refs.length ? ` ${r.file_refs.join(", ")}` : "";
+          li.appendChild(el("span", "ref-bad", `${r.author}${ref}`));
+          li.appendChild(document.createTextNode(` · ${d.translateReason(r.reason)}`));
+          rejList.appendChild(li);
+        }
+      } else {
+        rejPanel.classList.add("hidden");
+      }
+
+      const handoffBox = document.getElementById("handoff-details");
+      const handoffPre = document.getElementById("agent-brief-text");
+      if (dc.agent_brief) {
+        handoffPre.textContent = dc.agent_brief;
+        handoffBox.classList.remove("hidden");
+      } else {
+        handoffPre.textContent = "";
+        handoffBox.classList.add("hidden");
+      }
+    } else {
+      dcPanel.classList.add("hidden");
+    }
+
+    // Collapsed Brief
+    renderMarkdown(document.getElementById("brief-body"), snap.brief || "");
+    const ctxTags = document.getElementById("context-tags");
+    ctxTags.innerHTML = "";
+    for (const c of snap.context_blocks || []) {
+      const label = `${c.label || c.kind}${c.truncated ? " · truncated" : ""}`;
+      ctxTags.appendChild(el("span", "chip chip-quiet", label));
+    }
+
+    const notesPanel = document.getElementById("notes-panel");
+    const notesList = document.getElementById("notes-list");
+    notesList.innerHTML = "";
+    const notes = snap.notes || [];
+    if (notes.length) {
+      notesPanel.classList.remove("hidden");
+      for (const n of notes) {
+        notesList.appendChild(el("li", "", `[${n.author}] ${n.text}`));
+      }
+    } else {
+      notesPanel.classList.add("hidden");
+    }
+
+    const liveStrip = document.getElementById("live-strip");
+    const thinking = Object.values(snap.live || {}).filter((x) => x && x.status === "THINKING");
+    if (thinking.length > 0) {
+      liveStrip.textContent = d.runningStrip(thinking[0].round, thinking.map((x) => x.author).join(", "));
+      liveStrip.classList.remove("hidden");
+    } else {
+      liveStrip.classList.add("hidden");
+    }
+
+    // Rounds timeline
+    const roundsWrap = document.getElementById("rounds-container");
+    roundsWrap.innerHTML = "";
+    const rounds = snap.rounds || [];
+    if (!rounds.length) {
+      roundsWrap.appendChild(el("div", "empty-state", d.emptyRounds));
+    }
+    for (const r of rounds) {
+      const grp = el("section", "round-group");
+      const head = el("div", "round-heading");
+      head.appendChild(el("h2", "", d.roundLabel(r.round)));
+      const modeLbl = (d.modeName && d.modeName[r.mode]) || r.mode || "REVIEW";
+      head.appendChild(el("span", "mono quiet-meta", modeLbl));
+      grp.appendChild(head);
+      if (r.delta) grp.appendChild(el("div", "round-delta", r.delta));
+
+      const entries = (r.entries || []).slice().sort((a, b) => {
+        const rank = (item) => {
+          if (item.vote === "VETO") return 0;
+          if (item.rejected_citations && item.rejected_citations.length) return 1;
+          if (item.vote === "ERROR") return 2;
+          return 3;
+        };
+        return rank(a) - rank(b);
+      });
+      for (const item of entries) {
+        const card = el("article", "entry");
+        const eHead = el("div", "entry-head");
+        eHead.appendChild(el("span", "entry-author", item.author));
+        const meta = el("div", "entry-meta");
+        if (item.resumed) meta.appendChild(el("span", "", d.resumed));
+        if (item.elapsed_s !== null && item.elapsed_s !== undefined) {
+          meta.appendChild(el("span", "", `${Number(item.elapsed_s).toFixed(1)}s`));
+        }
+        const sm = seatStatusMeta(item, null, r.round, null);
+        meta.appendChild(makeChip(sm.label, sm.dot));
+        eHead.appendChild(meta);
+        card.appendChild(eHead);
+
+        const cleaned = cleanDisplayBody(item.text || "");
+        if (cleaned) {
+          const body = el("div", "md-body");
+          renderMarkdown(body, cleaned);
+          card.appendChild(body);
+        }
+
+        for (const v of item.verified_vetoes || []) {
+          const refStr = v.file_refs && v.file_refs.length ? v.file_refs.join(", ") : "";
+          const row = el("div", "proof-row");
+          if (v.status === "RELOCATED") {
+            row.appendChild(el("i", "dot dot-sm dot-amber"));
+            row.appendChild(el("span", "proof-label", d.proofRelocated(v.relocated_from, v.relocated_to)));
+            if (refStr) row.appendChild(el("span", "", refStr));
+          } else {
+            row.appendChild(el("i", "dot dot-sm dot-green"));
+            row.appendChild(el("span", "proof-label", d.proofVerified));
+            if (refStr) row.appendChild(el("span", "", refStr));
+          }
+          card.appendChild(row);
+        }
+        for (const rej of item.rejected_citations || []) {
+          const row = el("div", "proof-row");
+          row.appendChild(el("i", "dot dot-sm dot-red"));
+          row.appendChild(el("span", "proof-label", d.proofKilled));
+          const refStr = rej.file_refs && rej.file_refs.length ? rej.file_refs.join(", ") : rej.key;
+          row.appendChild(el("span", "claimed", refStr));
+          row.appendChild(el("span", "", `· ${d.translateReason(rej.reason)}`));
+          card.appendChild(row);
+        }
+        grp.appendChild(card);
+      }
+      roundsWrap.appendChild(grp);
+    }
+
+    // Unified right sidebar
+    const c = snap.consensus || {};
+    document.getElementById("consensus-round").textContent = c.round ? d.roundShort(c.round) : "—";
+    const roster = document.getElementById("roster");
+    roster.innerHTML = "";
+    const latestRound = rounds.length ? rounds[rounds.length - 1] : null;
+    const byKey = {};
+    if (latestRound) {
+      for (const e of latestRound.entries || []) byKey[e.seat_key || e.author] = e;
+    }
+    const keys = (c.expected && c.expected.length) ? c.expected : Object.keys(byKey);
+    const liveMap = snap.live || {};
+    const closed = snap.status === "LOCKED" || snap.status === "FINALIZED";
+
+    for (const k of keys) {
+      const entry = byKey[k];
+      const liveItem = liveMap[k];
+      const row = el("div", "roster-row");
+      const label = (entry && entry.author) || (liveItem && liveItem.author) || k;
+      row.appendChild(el("span", "", label));
+      const right = el("div", "roster-right");
+      const sm = seatStatusMeta(entry, liveItem, latestRound ? latestRound.round : 0, snap.resolution_version);
+      right.appendChild(makeChip(sm.label, sm.dot));
+      if (sm.key === "ERROR" && !snap.read_only_server && !closed && !k.startsWith("voter:")) {
+        const retryBtn = el("button", "btn btn-secondary btn-xs", d.retry);
+        retryBtn.type = "button";
+        retryBtn.addEventListener("click", async () => {
+          try {
+            await postJson("/api/retry", { seat: k, round: latestRound ? latestRound.round : null });
+            setFeedback(d.fbRetry(label));
+          } catch (err) {
+            setFeedback(err.message);
+          }
+        });
+        right.appendChild(retryBtn);
+      }
+      row.appendChild(right);
+      roster.appendChild(row);
+    }
+
+    const lockBtn = document.getElementById("btn-lock");
+    const finBtn = document.getElementById("btn-finalize");
+    const reason = document.getElementById("lock-reason");
+    if (closed || snap.read_only_server) {
+      lockBtn.disabled = true;
+      finBtn.disabled = true;
+      const closedLbl = (d.boardStatus[snap.status] || { label: snap.status }).label;
+      reason.textContent = snap.read_only_server ? d.lockReadOnly : d.lockClosed(closedLbl);
+    } else {
+      lockBtn.disabled = !c.can_lock;
+      finBtn.disabled = !rounds.length || Boolean(snap.round_running);
+      reason.textContent = c.can_lock ? d.lockOk(c.total) : d.blockReason(c.block_reason);
+    }
+
+    const m = snap.metrics || {};
+    const pct = Number(m.saved_pct || 0);
+    const savedTok = Number(m.saved_tokens_est || 0);
+    const pctEl = document.getElementById("saved-pct");
+    pctEl.textContent = `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`;
+    pctEl.className = pct < 0 ? "mono saved-pct saved-neg" : "mono saved-pct";
+
+    if (m.attempted_calls && savedTok !== 0) {
+      let sub = savedTok > 0
+        ? d.receiptSaved(fmtInt(savedTok), m.headline_usd || "$0.00")
+        : d.receiptExtra(fmtInt(Math.abs(savedTok)), m.headline_usd || "$0.00");
+      const resumed = Number(m.resumed_calls || 0);
+      const r2 = Number(m.resumable_round2_calls || 0);
+      if (r2 > 0) sub += d.receiptTag(resumed, r2);
+      document.getElementById("receipt-sub").textContent = sub;
+    } else {
+      document.getElementById("receipt-sub").textContent = d.receiptZero;
+    }
+
+    document.getElementById("meter-fill").style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    document.getElementById("m-actual").textContent = `${fmtInt(m.actual_chars)} chars`;
+    document.getElementById("m-baseline").textContent = `${fmtInt(m.baseline_chars)} chars`;
+    document.getElementById("m-tok-est").textContent = `${fmtInt(savedTok)} tokens`;
+    const usdNum = Number(m.api_cost_saved_usd || 0);
+    document.getElementById("m-usd").textContent = usdNum < 0 ? `-$${Math.abs(usdNum).toFixed(4)}` : `$${usdNum.toFixed(4)}`;
+    document.getElementById("m-cov").textContent = `${m.usage_reported_calls || 0}/${m.total_calls || 0}`;
+    document.getElementById("m-formula").textContent = m.formula_note || "";
+
+    const alist = document.getElementById("adapters-list");
+    alist.innerHTML = "";
+    for (const a of snap.detected_adapters || []) {
+      const row = el("div", "adapter-row");
+      row.appendChild(el("span", a.installed ? "" : "muted", a.display_name));
+      const tag = a.installed
+        ? `${a.supports_resume ? "resume" : "stateless"} · ${a.read_only_level}`
+        : d.missingCli;
+      row.appendChild(el("span", a.installed ? "mono" : "mono muted", tag));
+      alist.appendChild(row);
+    }
+
+    const comp = document.getElementById("composer-panel");
+    const closedNotice = document.getElementById("closed-notice");
+    if (snap.read_only_server || closed) {
+      comp.classList.add("hidden");
+      closedNotice.classList.toggle("hidden", !closed);
+    } else {
+      comp.classList.remove("hidden");
+      closedNotice.classList.add("hidden");
+      const nextRn = rounds.length ? rounds[rounds.length - 1].round + 1 : 1;
+      document.getElementById("composer-title").textContent = d.roundShort(nextRn);
+      const runBtn = document.getElementById("btn-run-round");
+      runBtn.disabled = Boolean(snap.round_running);
+      runBtn.textContent = snap.round_running ? d.running : d.startRound(nextRn);
+    }
+  }
+
+  document.querySelectorAll(".lang-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = btn.getAttribute("data-lang");
+      if (next !== "zh" && next !== "en") return;
+      LANG = next;
+      try {
+        localStorage.setItem("wayagree_lang", next);
+      } catch (_e) {
+        // ignore
+      }
+      if (lastSnap) render(lastSnap);
+      else applyStaticChrome();
+    });
+  });
+
+  const modeSeg = document.getElementById("round-mode-seg");
+  if (modeSeg) {
+    modeSeg.querySelectorAll(".seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.getAttribute("data-mode") || "vote";
+        document.getElementById("round-mode").value = mode;
+        modeSeg.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      });
+    });
+  }
+
+  const copyBriefBtn = document.getElementById("btn-copy-brief");
+  if (copyBriefBtn) {
+    copyBriefBtn.addEventListener("click", async (evt) => {
+      evt.preventDefault();
+      evt.stopPropagation();
+      const txt = (lastSnap && lastSnap.decision_card && lastSnap.decision_card.agent_brief) || "";
+      if (!txt) return;
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(txt);
+        copied = true;
+      } catch (_err) {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = txt;
+          document.body.appendChild(ta);
+          ta.select();
+          copied = Boolean(document.execCommand("copy"));
+          document.body.removeChild(ta);
+        } catch (_e2) {
+          copied = false;
+        }
+      }
+      if (copied) {
+        copyBriefBtn.textContent = t().copiedBrief;
+        setTimeout(() => { copyBriefBtn.textContent = t().copyBrief; }, 1600);
+      } else {
+        setFeedback(LANG === "zh" ? "复制失败，请展开手动复制。" : "Copy failed — expand and copy manually.");
+      }
+    });
+  }
+
+  document.getElementById("btn-note").addEventListener("click", async () => {
+    const text = document.getElementById("round-delta").value.trim();
+    if (!text) return setFeedback(t().fbNeedNote);
+    try {
+      await postJson("/api/note", { author: "Moderator", text, voter: false });
+      document.getElementById("round-delta").value = "";
+      setFeedback(t().fbNoteAdded);
+    } catch (err) {
+      setFeedback(err.message);
+    }
+  });
+
+  document.getElementById("btn-run-round").addEventListener("click", async () => {
+    const mode = document.getElementById("round-mode").value;
+    const models = document.getElementById("round-models").value.trim() || "auto";
+    const delta = document.getElementById("round-delta").value.trim();
+    try {
+      await postJson("/api/round", { mode, models, delta });
+      document.getElementById("round-delta").value = "";
+      setFeedback(t().fbStarted(mode));
+    } catch (err) {
+      setFeedback(err.message);
+    }
+  });
+
+  document.getElementById("btn-lock").addEventListener("click", async () => {
+    try {
+      await postJson("/api/lock", {});
+      setFeedback(t().fbLocked);
+    } catch (err) {
+      setFeedback(err.message);
+    }
+  });
+
+  document.getElementById("btn-finalize").addEventListener("click", async () => {
+    try {
+      await postJson("/api/finalize", {});
+      setFeedback(t().fbFinalized);
+    } catch (err) {
+      setFeedback(err.message);
+    }
+  });
+
+  async function bootstrap() {
+    applyStaticChrome();
+    if (!TOKEN) {
+      document.getElementById("board-title").textContent = t().missingToken;
+      updateConnIndicator("unauthorized", t().unauthorized);
+      return;
+    }
+    try {
+      const resp = await fetch(authUrl("/api/state"), { cache: "no-store" });
+      if (resp.ok) render(await resp.json());
+      else updateConnIndicator("err", t().connErr(resp.status));
+    } catch (_err) {
+      // SSE retries
+    }
+
+    const es = new EventSource(authUrl("/api/events"));
+    es.onopen = () => updateConnIndicator("live");
+    es.addEventListener("state", (evt) => {
+      try {
+        render(JSON.parse(evt.data));
+      } catch (_err) {
+        // ignore
+      }
+    });
+    es.onerror = () => updateConnIndicator("reconnecting");
+  }
+
+  bootstrap();
+})();

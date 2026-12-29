@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 133 44" width="133" height="44" role="img" aria-label="Way Studio">
+  <title>Way Studio — Small Optical Wordmark (Paper, VI 3.0 · V1)</title>
+  <!-- Small optical master (<24px): // reinforced to 4.9 · V1 Swiss Balanced · Pure Monochrome -->
+  <g fill="#F4F5F6">
+    <path d="M4,6 L9.11,6 L14.11,29.52 L20.5,6 L26.1,6 L32.49,29.52 L37.49,6 L42.6,6 L35.8,38 L29.92,38 L23.3,13.62 L16.68,38 L10.8,38 Z"/>
+    <path fill-rule="evenodd" d="M52.4,6 L58.6,6 L69.6,38 L64.31,38 L61.74,30.52 L49.26,30.52 L46.69,38 L41.4,38 Z M55.5,12.36 L60.28,26.27 L50.72,26.27 Z"/>
+    <path d="M67,6 L72.64,6 L80.7,20.17 L88.76,6 L94.4,6 L83.2,25.68 L83.2,38 L78.2,38 L78.2,25.68 Z"/>
+    <path d="M100.6,38 L111.27,6 L116.43,6 L105.77,38 Z"/>
+    <path d="M113.2,38 L123.87,6 L129.03,6 L118.37,38 Z"/>
+  </g>
+</svg>

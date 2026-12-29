@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WayAgree</title>
+  <link rel="icon" type="image/svg+xml" href="/way-mark.svg" />
+  <link rel="stylesheet" href="/tokens.css" />
+  <link rel="stylesheet" href="/app.css" />
+</head>
+<body>
+  <div class="canvas-mist canvas-mist-a" aria-hidden="true"></div>
+  <div class="canvas-mist canvas-mist-b" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <div class="topbar-left">
+        <img class="brand-mark" src="/way-mark.svg" width="22" height="22" alt="" />
+        <span class="brand">WayAgree</span>
+        <span class="sep">/</span>
+        <h1 id="board-title" class="board-title">加载中...</h1>
+      </div>
+      <div class="topbar-right">
+        <span id="status-chip" class="chip"><i class="dot dot-muted"></i><span>—</span></span>
+        <div class="lang-toggle" id="lang-toggle" role="group" aria-label="Language">
+          <button type="button" class="lang-btn active" data-lang="zh">中</button>
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell layout">
+    <section class="timeline-col" aria-label="Review Timeline">
+      <div id="error-banner" class="error-banner hidden"></div>
+
+      <section id="decision-panel" class="card card-aura hidden" aria-label="Decision Card">
+        <div class="card-head">
+          <span id="dc-index" class="eyebrow">01 // 裁决结论</span>
+          <span id="dc-verdict" class="chip"></span>
+        </div>
+        <h2 id="dc-headline" class="dc-headline"></h2>
+        <div id="dc-summary-dots" class="summary-dots hidden"></div>
+        <div id="dc-next-row" class="dc-next-row">
+          <span id="lbl-next-step" class="dc-label">下一步</span>
+          <span id="dc-next" class="dc-next"></span>
+        </div>
+        <div id="dc-tradeoff-row" class="dc-next-row hidden">
+          <span id="lbl-tradeoff" class="dc-label">权衡</span>
+          <span id="dc-tradeoff" class="dc-next"></span>
+        </div>
+        <div id="rejected-panel" class="rejected-panel hidden">
+          <div class="rejected-head"><i class="dot dot-red"></i><span id="lbl-rejected-head">已拦截的假引用</span></div>
+          <ul id="rejected-list" class="rejected-list"></ul>
+        </div>
+        <details id="handoff-details" class="handoff-box hidden">
+          <summary class="handoff-summary">
+            <span id="lbl-handoff-title">交接给正在干活的 AI</span>
+            <button id="btn-copy-brief" type="button" class="btn btn-secondary btn-xs">复制</button>
+          </summary>
+          <pre id="agent-brief-text" class="handoff-pre"></pre>
+        </details>
+      </section>
+
+      <details id="brief-details" class="disclosure">
+        <summary id="lbl-brief-summary">评审背景与代码范围</summary>
+        <div class="disclosure-body">
+          <div id="brief-body" class="md-body"></div>
+          <div id="context-tags" class="context-tags"></div>
+        </div>
+      </details>
+
+      <div id="notes-panel" class="card notes-panel hidden">
+        <div id="lbl-notes-head" class="card-head-title">备忘（不计票）</div>
+        <ul id="notes-list" class="notes-list"></ul>
+      </div>
+
+      <div id="live-strip" class="live-strip hidden"></div>
+      <div id="rounds-container" class="rounds"></div>
+
+      <section id="composer-panel" class="card composer" aria-label="Next Round Composer">
+        <div class="composer-header">
+          <h2 id="composer-title" class="card-head-title">第 2 轮</h2>
+          <div class="composer-controls">
+            <div class="seg-control" id="round-mode-seg" role="group" aria-label="Round mode">
+              <button type="button" class="seg-btn" data-mode="review" id="btn-mode-review">评审</button>
+              <button type="button" class="seg-btn active" data-mode="vote" id="btn-mode-vote">投票</button>
+            </div>
+            <input type="hidden" id="round-mode" value="vote" />
+            <input id="round-models" class="seats-input mono" type="text" value="auto" placeholder="auto" aria-label="Seats" />
+          </div>
+        </div>
+        <textarea id="round-delta" rows="2" placeholder="输入补充说明或下一轮要追问的问题..."></textarea>
+        <div class="composer-actions">
+          <span id="composer-feedback" class="feedback"></span>
+          <div class="action-buttons">
+            <button id="btn-note" type="button" class="btn btn-secondary">加备忘</button>
+            <button id="btn-run-round" type="button" class="btn btn-primary">发起下一轮</button>
+          </div>
+        </div>
+      </section>
+
+      <p id="closed-notice" class="closed-notice muted hidden">看板已关闭，运行 way-agree reopen 可重新开启新一轮。</p>
+    </section>
+
+    <aside class="sidebar-col" aria-label="Status and Receipt">
+      <section class="card side-card">
+        <div class="card-head">
+          <span id="lbl-roster" class="eyebrow-quiet">参与席位</span>
+          <span id="consensus-round" class="mono quiet-meta">—</span>
+        </div>
+        <div id="roster" class="roster"></div>
+        <p id="lock-reason" class="lock-reason"></p>
+        <div class="gate-buttons">
+          <button id="btn-finalize" type="button" class="btn btn-secondary btn-full">生成结论卡</button>
+          <button id="btn-lock" type="button" class="btn btn-primary btn-full" disabled>全票锁定</button>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="receipt-compact">
+          <div class="card-head">
+            <span id="lbl-receipt" class="eyebrow-quiet">费用与节省</span>
+            <span id="saved-pct" class="mono saved-pct">0.0%</span>
+          </div>
+          <p id="receipt-sub" class="receipt-sub">额外花费 $0 · 复用已有订阅</p>
+          <div class="meter-track">
+            <div id="meter-fill" class="meter-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <details class="tech-details">
+          <summary id="lbl-details">技术明细与本机工具</summary>
+          <dl class="metrics-list">
+            <div><dt id="lbl-m-actual">实际发送</dt><dd id="m-actual" class="mono">0 chars</dd></div>
+            <div><dt id="lbl-m-baseline">全量重发基线</dt><dd id="m-baseline" class="mono">0 chars</dd></div>
+            <div><dt id="lbl-m-tok">省下估算</dt><dd id="m-tok-est" class="mono">0</dd></div>
+            <div><dt id="lbl-m-usd">API 折算</dt><dd id="m-usd" class="mono">$0.0000</dd></div>
+            <div><dt id="lbl-m-cov">用量回报</dt><dd id="m-cov" class="mono">0/0</dd></div>
+          </dl>
+          <p id="m-formula" class="formula-note muted"></p>
+
+          <div class="sub-head" id="lbl-local-clis">本机 AI 工具</div>
+          <div id="adapters-list" class="adapters-list"></div>
+        </details>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="shell site-footer">
+    <div class="footer-brand">
+      <img src="/way-wordmark.svg" height="14" alt="Way Studio" class="footer-wordmark" />
+      <span class="mono footer-sector">01 // SOFTWARE</span>
+    </div>
+    <div class="footer-links">
+      <a id="link-board" class="link-quiet" href="#" target="_blank" rel="noreferrer">MEETING_BOARD.md</a>
+      <a id="link-res" class="link-quiet hidden" href="#" target="_blank" rel="noreferrer">RESOLUTION.md</a>
+      <span id="conn-state" class="conn-chip mono"><i id="conn-dot" class="dot dot-muted"></i><span id="conn-text">connecting</span></span>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+/*
+ * WayAgree Design Tokens — Way Studio VI 3.0 (E1 Precision Index)
+ * Matched directly to way-brand-vi/stitch-boards/zh/03-software-spec.html
+ * Sector: 01 // SOFTWARE · Obsidian #07080A · Cobalt Blue #2D6DF6
+ * 1 Primary + 3 Secondary (Emerald / Amber / Crimson) · Zero-CDN Typography
+ */
+
+:root {
+  /* Obsidian canvas & workbench surfaces */
+  --bg: #07080A;
+  --surface: #0D1017;
+  --surface-2: #121620;
+  --surface-3: #1A202E;
+
+  /* Hairline precision borders */
+  --border: rgba(255, 255, 255, 0.10);
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-strong: rgba(255, 255, 255, 0.18);
+
+  /* Ink */
+  --text: #F4F5F6;
+  --text-muted: #9CA3AF;
+  --text-quiet: #6B7280;
+  --text-inverse: #07080A;
+
+  /* Primary: Cobalt Blue */
+  --primary: #2D6DF6;
+  --primary-soft: rgba(45, 109, 246, 0.14);
+  --primary-border: rgba(45, 109, 246, 0.42);
+  --primary-ink: #93C5FD;
+  --primary-pill-ink: #BFDBFE;
+
+  /* Secondary 3-color status lamp spectrum */
+  --green: #10B981;
+  --amber: #E5A00D;
+  --red: #DC3E35;
+
+  /* Tactile monochrome primary CTA */
+  --cta-bg: #F4F5F6;
+  --cta-ink: #07080A;
+  --cta-hover: #FFFFFF;
+  --focus-ring: 0 0 0 2px #07080A, 0 0 0 4px #2D6DF6;
+
+  /* Zero-CDN native typography */
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+  /* Geometry */
+  --container-max: 1120px;
+  --radius-chip: 6px;
+  --radius-btn: 8px;
+  --radius-card: 14px;
+  --radius-pill: 999px;
+
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 160ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}

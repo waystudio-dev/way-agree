@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.wayagree/
+.wayagree.lock
+.pytest_cache/
+.DS_Store
