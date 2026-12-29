@@ -1,5 +1,10 @@
 # WayAgree
 
+[![CI](https://github.com/waystudio-dev/way-agree/actions/workflows/ci.yml/badge.svg)](https://github.com/waystudio-dev/way-agree/actions/workflows/ci.yml)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-2D6DF6)
+![Zero Dependencies](https://img.shields.io/badge/dependencies-0-10B981)
+[![License: MIT](https://img.shields.io/badge/license-MIT-F4F5F6)](LICENSE)
+
 **Don't trust one AI? Let the ones you already pay for debate blindly, cross-examine anonymously, and hand back one honest Decision Card — zero extra API keys.**
 
 > 中文简介：信不过单个 AI？一条命令，拉起你**已经付费的 Claude / Codex / Grok / Antigravity** 各自盲答、匿名互批（不准拍马屁），**不吐 3000 字长文，只给你一张看清共识与分歧的 3 秒结论卡 + 一键交接摘要**；审代码时后台自动拦截胡编的行号，额外 API 花费 **\$0**。
