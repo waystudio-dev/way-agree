@@ -58,7 +58,7 @@ def _print_tally(state: Dict[str, Any], board_dir: Path | str) -> None:
         print(f"    Next Step: {card.get('next_step', '')}")
         print(f"    Trade-off: {card.get('tradeoff', '')}")
         if card.get("agent_brief"):
-            print("    Handoff  : see RESOLUTION.md (or copy Agent Brief in web board)")
+            print("    Handoff  : see RESOLUTION.md (or copy Handoff brief in web board)")
 
     print(
         f"\n  Receipt  : Extra API spend $0 (subscriptions) | "
@@ -171,16 +171,23 @@ def cmd_ask(args: argparse.Namespace) -> int:
     if args.demo:
         if args.chair and not adapters.get_spec(args.chair).is_mock:
             raise ValueError("--demo is strictly offline and cannot use a real external --chair adapter.")
-        question = args.question or "Should a 50k-user SaaS start with SQLite or Postgres?"
+        preset = getattr(args, "demo_preset", "pricing") or "pricing"
         workdir = str(Path(args.workdir).expanduser().resolve()) if args.workdir else os.getcwd()
         ctx_blocks: List[Dict[str, Any]] = []
-        models = ["demo-a", "demo-b", "demo-c"]
+        if preset == "tech":
+            question = args.question or "Should a 50k-user SaaS start with SQLite or Postgres?"
+            models = ["demo-a", "demo-b", "demo-c"]
+            default_title = "Demo Debate: SQLite vs Postgres"
+        else:
+            question = args.question or "新产品早期定价：一次性买断还是按月订阅？"
+            models = ["price-a", "price-b", "price-c"]
+            default_title = "示例决策：新产品早期定价"
         if args.board_dir:
             bdir = Path(args.board_dir).expanduser().resolve()
         else:
             bdir = Path(tempfile.mkdtemp(prefix="way_agree_ask_demo_"))
         force = True if not args.board_dir else args.force
-        title = args.title or "Demo Debate: SQLite vs Postgres"
+        title = args.title or default_title
     else:
         question = _read_text_arg(args.question, args.question_file, required=True)
         if not question:
@@ -253,9 +260,9 @@ def cmd_ask(args: argparse.Namespace) -> int:
         else:
             _print_tally(board.load_state(bdir), bdir)
             if card.get("agent_brief"):
-                print("\n--- AGENT_BRIEF (copy back to your AI) ---")
+                print("\n--- AGENT_BRIEF (Handoff brief for your primary AI) ---")
                 print(card["agent_brief"])
-                print("------------------------------------------")
+                print("-------------------------------------------------------")
 
         if out.get("outcome") == "LOCKED":
             rc = 0
@@ -605,7 +612,7 @@ def cmd_demo(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="way-agree",
-        description="Read-only multi-AI code & plan review with deterministic fake-citation referee.",
+        description="Local blind multi-AI review and decision workbench across official CLIs, with anonymous cross-examination and optional citation verification.",
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -649,7 +656,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_ask.add_argument("--workdir")
     p_ask.add_argument("--port", type=int, default=8765)
     p_ask.add_argument("--open", action="store_true")
-    p_ask.add_argument("--demo", action="store_true", help="Run a zero-network 2-round offline debate demo")
+    p_ask.add_argument("--demo", action="store_true", help="Run a zero-network 2-round offline decision demo")
+    p_ask.add_argument(
+        "--demo-preset",
+        choices=["pricing", "tech"],
+        default="pricing",
+        help="Offline demo topic: pricing (default, non-code decision) or tech (SQLite vs Postgres)",
+    )
     p_ask.add_argument("--json", action="store_true")
     p_ask.add_argument("--force", action="store_true")
     p_ask.set_defaults(func=cmd_ask)
@@ -748,7 +761,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_srv.add_argument("--read-only", action="store_true")
     p_srv.set_defaults(func=cmd_serve)
 
-    p_chk = sub.add_parser("check", help="Zero-LLM citation checker for any AI review (file, stdin, or fixture)")
+    p_chk = sub.add_parser("check", help="Standalone deterministic citation check for any AI review (file, stdin, or fixture)")
     p_chk.add_argument("file", nargs="?", help="Review markdown/text file (omit or '-' for stdin)")
     p_chk.add_argument("--fixture", help="Run built-in fixture review (e.g. fake-citation)")
     p_chk.add_argument("--workdir", help="Repository directory to verify citations against")

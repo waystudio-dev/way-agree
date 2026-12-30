@@ -15,7 +15,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="wayagree_browser_") as tmp:
         bdir = Path(tmp)
         rc = cli.main(["ask", "--demo", "--board-dir", str(bdir)])
-        assert rc == 2, f"Expected exit code 2 from demo debate, got {rc}"
+        assert rc == 3, f"Expected exit code 3 from pricing demo decision, got {rc}"
 
         srv, url = server.start_server_background(bdir, port=0, open_browser=False)
         parsed = urlsplit(url)
@@ -50,9 +50,11 @@ def main() -> None:
                 )
 
                 dc_index_en_init = page.locator("#dc-index").inner_text().strip()
+                dc_verdict_en = page.locator("#dc-verdict").inner_text().strip()
                 handoff_en_init = page.locator("#lbl-handoff-title").inner_text().strip()
-                assert dc_index_en_init == "01 // VERDICT", f"Unexpected initial EN dc-index: {dc_index_en_init!r}"
-                assert handoff_en_init == "Agent Handoff Brief", f"Unexpected initial EN handoff title: {handoff_en_init!r}"
+                assert dc_index_en_init == "Verdict", f"Unexpected initial EN dc-index: {dc_index_en_init!r}"
+                assert dc_verdict_en == "Your call", f"Unexpected initial EN dc-verdict: {dc_verdict_en!r}"
+                assert handoff_en_init == "Handoff brief", f"Unexpected initial EN handoff title: {handoff_en_init!r}"
 
                 roster_count = page.locator("#roster .roster-row").count()
                 assert roster_count == 3, f"Expected 3 roster rows, got {roster_count}"
@@ -63,14 +65,18 @@ def main() -> None:
                 # Switch to Chinese and verify live i18n update
                 page.locator('#lang-toggle button[data-lang="zh"]').click()
                 dc_index_zh = page.locator("#dc-index").inner_text().strip()
+                dc_verdict_zh = page.locator("#dc-verdict").inner_text().strip()
                 handoff_zh = page.locator("#lbl-handoff-title").inner_text().strip()
-                assert dc_index_zh == "01 // 裁决结论", f"Unexpected ZH dc-index: {dc_index_zh!r}"
-                assert handoff_zh == "交接给正在干活的 AI", f"Unexpected ZH handoff title: {handoff_zh!r}"
+                brief_summary_zh = page.locator("#lbl-brief-summary").inner_text().strip()
+                assert dc_index_zh == "裁决结论", f"Unexpected ZH dc-index: {dc_index_zh!r}"
+                assert dc_verdict_zh == "需你拍板", f"Unexpected ZH dc-verdict: {dc_verdict_zh!r}"
+                assert handoff_zh == "交接摘要", f"Unexpected ZH handoff title: {handoff_zh!r}"
+                assert brief_summary_zh == "讨论背景与附件范围", f"Unexpected ZH brief summary: {brief_summary_zh!r}"
 
                 # Switch back to English
                 page.locator('#lang-toggle button[data-lang="en"]').click()
                 dc_index_back = page.locator("#dc-index").inner_text().strip()
-                assert dc_index_back == "01 // VERDICT", f"Unexpected restored EN dc-index: {dc_index_back!r}"
+                assert dc_index_back == "Verdict", f"Unexpected restored EN dc-index: {dc_index_back!r}"
 
                 # Expand AGENT_BRIEF drawer and test clipboard copy
                 page.locator("#handoff-details summary").click()

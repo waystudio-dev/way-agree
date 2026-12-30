@@ -281,10 +281,25 @@ class TestCliE2E(unittest.TestCase):
                 errors="replace",
                 timeout=30,
             )
-            self.assertEqual(demo.returncode, 2, msg=demo.stderr)
+            self.assertEqual(demo.returncode, 3, msg=demo.stderr)
             demo_data = json.loads(demo.stdout)
-            self.assertIn("decision_card", demo_data)
+            self.assertEqual(demo_data["decision_card"]["verdict"], "NEEDS_DECISION")
             self.assertTrue(demo_data["decision_card"].get("agent_brief"))
+
+            tech = subprocess.run(
+                [sys.executable, "-m", "way_agree", "ask", "--demo", "--demo-preset", "tech", "--json"],
+                cwd=tmp,
+                env=env,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=30,
+            )
+            self.assertEqual(tech.returncode, 2, msg=tech.stderr)
+            tech_data = json.loads(tech.stdout)
+            self.assertEqual(tech_data["decision_card"]["verdict"], "DO_NOT_SHIP")
+            self.assertTrue(tech_data["decision_card"].get("agent_brief"))
 
             fix = subprocess.run(
                 [sys.executable, "-m", "way_agree", "review", "--fixture", "fake-citation"],

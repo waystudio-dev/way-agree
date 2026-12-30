@@ -8,16 +8,16 @@
     zh: {
       htmlLang: "zh-CN",
       missingToken: "链接缺少 ?token= 参数",
-      dcIndex: "01 // 裁决结论",
+      dcIndex: "裁决结论",
       nextStep: "下一步",
       tradeoff: "权衡",
       rejectedHead: "已拦截的假引用",
-      handoffTitle: "交接给正在干活的 AI",
+      handoffTitle: "交接摘要",
       copyBrief: "复制",
       copiedBrief: "已复制",
-      briefSummary: "评审背景与代码范围",
+      briefSummary: "讨论背景与附件范围",
       notesHead: "备忘（不计票）",
-      roundLabel: (n) => `02 // 第 ${n} 轮`,
+      roundLabel: (n) => `第 ${n} 轮`,
       roundShort: (n) => `第 ${n} 轮`,
       modeReview: "评审",
       modeVote: "投票",
@@ -73,9 +73,9 @@
       },
       verdictStatus: {
         PASS: { label: "可以推进", dot: "dot-green", cls: "chip" },
-        DO_NOT_SHIP: { label: "先修再发", dot: "dot-red", cls: "chip" },
+        DO_NOT_SHIP: { label: "先别推进", dot: "dot-red", cls: "chip" },
         NEEDS_DECISION: { label: "需你拍板", dot: "dot-amber", cls: "chip" },
-        INCOMPLETE: { label: "未完成", dot: "dot-red", cls: "chip" },
+        INCOMPLETE: { label: "信息不全", dot: "dot-red", cls: "chip" },
       },
       seatStatus: {
         THINKING: { label: "思考中", dot: "dot-green" },
@@ -87,9 +87,9 @@
         PENDING: { label: "等待中", dot: "dot-muted" },
       },
       modeName: {
-        review: "REVIEW · 评审",
-        vote: "VOTE · 投票",
-        manual: "MANUAL · 手动",
+        review: "评审",
+        vote: "投票",
+        manual: "手动",
       },
       translateReason(raw) {
         const s = String(raw || "");
@@ -140,7 +140,7 @@
         const issues = (dc.verified_issues || []).length;
         const killed = (dc.rejected_citations || []).length;
         if (verdict === "DO_NOT_SHIP" && s.startsWith("Do not ship yet")) {
-          const head = codeAccess ? "先修再发" : "仍有分歧";
+          const head = codeAccess ? "先修再发" : "先别推进";
           const unit = codeAccess ? `项问题已核实` : `条反对意见待确认`;
           return killed ? `${head}：${issues} ${unit}，${killed} 条假引用已拦截` : `${head}：${issues} ${unit}`;
         }
@@ -148,7 +148,7 @@
           return killed ? `可以推进：全员一致通过（已拦截 ${killed} 条假引用）` : "可以推进：全员一致通过，无已核实问题";
         }
         if (verdict === "INCOMPLETE" && s.startsWith("Cannot decide yet")) {
-          return "未完成：有席位失败或超时，请先重试";
+          return "信息不全：有席位失败或超时，请先重试";
         }
         if (verdict === "NEEDS_DECISION" && s.startsWith("Partial coverage")) {
           return "覆盖不全：部分代码或提示词被截断，需人工复核";
@@ -186,16 +186,16 @@
     en: {
       htmlLang: "en",
       missingToken: "Missing ?token= in URL",
-      dcIndex: "01 // VERDICT",
+      dcIndex: "Verdict",
       nextStep: "Next",
       tradeoff: "Trade-off",
       rejectedHead: "Fake citations killed",
-      handoffTitle: "Agent Handoff Brief",
+      handoffTitle: "Handoff brief",
       copyBrief: "Copy",
       copiedBrief: "Copied",
       briefSummary: "Brief & scope",
       notesHead: "Notes (non-voting)",
-      roundLabel: (n) => `02 // ROUND ${n}`,
+      roundLabel: (n) => `Round ${n}`,
       roundShort: (n) => `Round ${n}`,
       modeReview: "review",
       modeVote: "vote",
@@ -250,10 +250,10 @@
         LOCKED: { label: "LOCKED", dot: "dot-blue", cls: "chip chip-primary" },
       },
       verdictStatus: {
-        PASS: { label: "PASS", dot: "dot-green", cls: "chip" },
-        DO_NOT_SHIP: { label: "DO_NOT_SHIP", dot: "dot-red", cls: "chip" },
-        NEEDS_DECISION: { label: "NEEDS_DECISION", dot: "dot-amber", cls: "chip" },
-        INCOMPLETE: { label: "INCOMPLETE", dot: "dot-red", cls: "chip" },
+        PASS: { label: "Ready", dot: "dot-green", cls: "chip" },
+        DO_NOT_SHIP: { label: "Hold", dot: "dot-red", cls: "chip" },
+        NEEDS_DECISION: { label: "Your call", dot: "dot-amber", cls: "chip" },
+        INCOMPLETE: { label: "Incomplete", dot: "dot-red", cls: "chip" },
       },
       seatStatus: {
         THINKING: { label: "Running", dot: "dot-green" },
@@ -475,12 +475,80 @@
     }
   }
 
+  const MODEL_MARKS = {
+    claude: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" aria-hidden="true"><path d="M12 2.6v18.8M2.6 12h18.8M5.35 5.35l13.3 13.3M18.65 5.35l-13.3 13.3"/></svg>',
+    codex: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l7.6 4.4v8.8L12 20.8l-7.6-4.4V7.6L12 3.2z"/><path d="M12 8.2l3.3 1.9v3.8L12 15.8l-3.3-1.9v-3.8L12 8.2z"/><path d="M12 3.2v5M19.6 7.6l-4.3 2.5M19.6 16.4l-4.3-2.5M12 20.8v-5M4.4 16.4l4.3-2.5M4.4 7.6l4.3 2.5"/></svg>',
+    grok: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7.4"/><path d="M6.2 17.8L17.8 6.2"/></svg>',
+    antigravity: '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M12 3.2C9.5 3.2 8.2 7.2 6.8 11.4C5.6 15 4.4 17.6 3.1 18.8C2.4 19.5 2.7 20.6 3.7 20.7C5.3 20.9 6.9 19.4 8.2 17.4C9.5 15.3 10.6 13.7 12 13.7C13.4 13.7 14.5 15.3 15.8 17.4C17.1 19.4 18.7 20.9 20.3 20.7C21.3 20.6 21.6 19.5 20.9 18.8C19.6 17.6 18.4 15 17.2 11.4C15.8 7.2 14.5 3.2 12 3.2Z"/></svg>',
+    gemini: '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M12 2.2Q12 12 21.8 12Q12 12 12 21.8Q12 12 2.2 12Q12 12 12 2.2Z"/></svg>',
+    deepseek: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 14.2c2.8-5.2 6.8-7.4 11.4-6.4 2.4.5 4.2 2 5.6 4.1-2.5-.5-4.3.2-5.6 1.7-2.6 3-6.7 3.8-11.4.6z"/></svg>',
+    kimi: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.8 14.8a6.8 6.8 0 01-7.4-9.8A7.8 7.8 0 1019 15.6a6.7 6.7 0 01-3.2-.8z"/></svg>',
+    cursor: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l8 4.6v9.2L12 21.2l-8-4.6V7.4L12 2.8z"/><path d="M12 12l8-4.6M12 12v9.2M12 12L4 7.4"/></svg>',
+    node: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg>',
+  };
+
+  function makeModelMark(name, seatKey) {
+    const key = `${name || ""} ${seatKey || ""}`.toLowerCase();
+    let svg = MODEL_MARKS.node;
+    if (key.includes("claude")) svg = MODEL_MARKS.claude;
+    else if (key.includes("codex") || key.includes("gpt") || key.includes("openai")) svg = MODEL_MARKS.codex;
+    else if (key.includes("grok") || key.includes("xai")) svg = MODEL_MARKS.grok;
+    else if (key.includes("antigravity") || /\bagy\b/.test(key)) svg = MODEL_MARKS.antigravity;
+    else if (key.includes("gemini")) svg = MODEL_MARKS.gemini;
+    else if (key.includes("deepseek")) svg = MODEL_MARKS.deepseek;
+    else if (key.includes("kimi")) svg = MODEL_MARKS.kimi;
+    else if (key.includes("cursor")) svg = MODEL_MARKS.cursor;
+    const span = el("span", "model-mark");
+    span.setAttribute("aria-hidden", "true");
+    span.innerHTML = svg;
+    return span;
+  }
+
+  function attachGlide(container, selector, activeClass, thumbClass, isRail) {
+    if (!container) return null;
+    const thumb = document.createElement("span");
+    thumb.className = thumbClass;
+    thumb.setAttribute("aria-hidden", "true");
+    container.classList.add("has-glide");
+    container.insertBefore(thumb, container.firstChild);
+    let ready = false;
+    function update(instant) {
+      const active = container.querySelector(`${selector}.${activeClass}`);
+      if (!active || !active.offsetWidth) {
+        thumb.style.opacity = "0";
+        return;
+      }
+      const snap = instant || !ready;
+      if (snap) thumb.classList.add("is-instant");
+      thumb.style.width = `${active.offsetWidth}px`;
+      if (isRail) {
+        thumb.style.transform = `translate3d(${active.offsetLeft}px, 0, 0)`;
+      } else {
+        thumb.style.height = `${active.offsetHeight}px`;
+        thumb.style.transform = `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`;
+      }
+      thumb.style.opacity = "1";
+      if (snap) {
+        void thumb.offsetWidth;
+        thumb.classList.remove("is-instant");
+        ready = true;
+      }
+    }
+    window.requestAnimationFrame(() => update(true));
+    return { update };
+  }
+
+  let langGlide = null;
+  let modeGlide = null;
+
   function applyStaticChrome() {
     const d = t();
     document.documentElement.lang = d.htmlLang;
     document.querySelectorAll(".lang-btn").forEach((b) => {
       b.classList.toggle("active", b.getAttribute("data-lang") === LANG);
     });
+    if (langGlide) langGlide.update(false);
+    if (modeGlide) modeGlide.update(true);
     document.getElementById("dc-index").textContent = d.dcIndex;
     document.getElementById("lbl-next-step").textContent = d.nextStep;
     document.getElementById("lbl-tradeoff").textContent = d.tradeoff;
@@ -557,9 +625,14 @@
     const dc = snap.decision_card;
     if (dc && dc.headline) {
       dcPanel.classList.remove("hidden");
-      const vMeta = d.verdictStatus[dc.verdict] || { label: dc.verdict || "—", dot: "dot-muted", cls: "chip" };
+      const codeAccess = Boolean(snap.code_access);
+      const baseMeta = d.verdictStatus[dc.verdict] || { label: dc.verdict || "—", dot: "dot-muted", cls: "chip" };
+      const vMeta =
+        dc.verdict === "DO_NOT_SHIP" && codeAccess
+          ? { ...baseMeta, label: LANG === "zh" ? "先修再发" : "Fix first" }
+          : baseMeta;
       setChip(document.getElementById("dc-verdict"), vMeta.label, vMeta.dot, vMeta.cls);
-      document.getElementById("dc-headline").textContent = d.headline(dc.verdict, dc.headline, dc, Boolean(snap.code_access));
+      document.getElementById("dc-headline").textContent = d.headline(dc.verdict, dc.headline, dc, codeAccess);
 
       // Summary dots strip (VI 3.0 7px dots)
       const dotsWrap = document.getElementById("dc-summary-dots");
@@ -698,7 +771,10 @@
       for (const item of entries) {
         const card = el("article", "entry");
         const eHead = el("div", "entry-head");
-        eHead.appendChild(el("span", "entry-author", item.author));
+        const authorWrap = el("span", "entry-author-wrap");
+        authorWrap.appendChild(makeModelMark(item.author, item.seat_key));
+        authorWrap.appendChild(el("span", "entry-author", item.author));
+        eHead.appendChild(authorWrap);
         const meta = el("div", "entry-meta");
         if (item.resumed) meta.appendChild(el("span", "", d.resumed));
         if (item.elapsed_s !== null && item.elapsed_s !== undefined) {
@@ -763,7 +839,10 @@
       const liveItem = liveMap[k];
       const row = el("div", "roster-row");
       const label = (entry && entry.author) || (liveItem && liveItem.author) || k;
-      row.appendChild(el("span", "", label));
+      const seatWrap = el("span", "seat-label");
+      seatWrap.appendChild(makeModelMark(label, k));
+      seatWrap.appendChild(el("span", "", label));
+      row.appendChild(seatWrap);
       const right = el("div", "roster-right");
       const sm = seatStatusMeta(entry, liveItem, latestRound ? latestRound.round : 0, snap.resolution_version);
       right.appendChild(makeChip(sm.label, sm.dot));
@@ -830,7 +909,10 @@
     alist.innerHTML = "";
     for (const a of snap.detected_adapters || []) {
       const row = el("div", "adapter-row");
-      row.appendChild(el("span", a.installed ? "" : "muted", a.display_name));
+      const aWrap = el("span", "adapter-label");
+      aWrap.appendChild(makeModelMark(a.display_name, a.id || a.name));
+      aWrap.appendChild(el("span", a.installed ? "" : "muted", a.display_name));
+      row.appendChild(aWrap);
       const tag = a.installed
         ? `${a.supports_resume ? "resume" : "stateless"} · ${a.read_only_level}`
         : d.missingCli;
@@ -876,6 +958,60 @@
         const mode = btn.getAttribute("data-mode") || "vote";
         document.getElementById("round-mode").value = mode;
         modeSeg.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        if (modeGlide) modeGlide.update(false);
+      });
+    });
+  }
+
+  langGlide = attachGlide(document.getElementById("lang-toggle"), ".lang-btn", "active", "lang-thumb", true);
+  modeGlide = attachGlide(modeSeg, ".seg-btn", "active", "seg-thumb", false);
+  window.addEventListener("resize", () => {
+    if (langGlide) langGlide.update(true);
+    if (modeGlide) modeGlide.update(true);
+  });
+
+  if (!window.matchMedia || !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    document.querySelectorAll(".card-aura, .side-card, .composer").forEach((card) => {
+      let cx = 24, cy = 14, cop = 0.42;
+      let tx = 24, ty = 14, top = 0.42;
+      let raf = 0, last = 0;
+      const step = (now) => {
+        const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+        last = now;
+        const k = 1 - Math.exp(-dt * 7.2);
+        cx += (tx - cx) * k;
+        cy += (ty - cy) * k;
+        cop += (top - cop) * k;
+        card.style.setProperty("--gx", `${cx.toFixed(2)}%`);
+        card.style.setProperty("--gy", `${cy.toFixed(2)}%`);
+        card.style.setProperty("--sheen-op", cop.toFixed(3));
+        if (Math.abs(tx - cx) < 0.08 && Math.abs(ty - cy) < 0.08 && Math.abs(top - cop) < 0.005) {
+          cx = tx; cy = ty; cop = top;
+          card.style.setProperty("--gx", `${cx.toFixed(2)}%`);
+          card.style.setProperty("--gy", `${cy.toFixed(2)}%`);
+          card.style.setProperty("--sheen-op", cop.toFixed(3));
+          raf = 0;
+          return;
+        }
+        raf = window.requestAnimationFrame(step);
+      };
+      const kick = () => {
+        if (!raf) {
+          last = performance.now();
+          raf = window.requestAnimationFrame(step);
+        }
+      };
+      card.addEventListener("pointermove", (ev) => {
+        const r = card.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        tx = ((ev.clientX - r.left) / r.width) * 100;
+        ty = ((ev.clientY - r.top) / r.height) * 100;
+        top = 1;
+        kick();
+      });
+      card.addEventListener("pointerleave", () => {
+        tx = 24; ty = 14; top = 0.42;
+        kick();
       });
     });
   }

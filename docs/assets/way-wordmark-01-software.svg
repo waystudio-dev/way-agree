@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 131.9 44" width="131.9" height="44" role="img" aria-label="Way Studio">
+  <title>Way Studio — 01 Software Wordmark (Cobalt Blue)</title>
+  <defs>
+    <clipPath id="s01w-clip">
+      <path d="M100.6,38 L111.27,6 L116.01,6 L105.34,38 Z"/>
+      <path d="M112.46,38 L123.13,6 L127.87,6 L117.2,38 Z"/>
+    </clipPath>
+    <radialGradient id="s01w-r1" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#2D6DF6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="s01w-r2" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#2D6DF6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <g fill="#F4F5F6">
+    <path d="M4,6 L9.11,6 L14.11,29.52 L20.5,6 L26.1,6 L32.49,29.52 L37.49,6 L42.6,6 L35.8,38 L29.92,38 L23.3,13.62 L16.68,38 L10.8,38 Z"/>
+    <path fill-rule="evenodd" d="M52.4,6 L58.6,6 L69.6,38 L64.31,38 L61.74,30.52 L49.26,30.52 L46.69,38 L41.4,38 Z M55.5,12.36 L60.28,26.27 L50.72,26.27 Z"/>
+    <path d="M67,6 L72.64,6 L80.7,20.17 L88.76,6 L94.4,6 L83.2,25.68 L83.2,38 L78.2,38 L78.2,25.68 Z"/>
+  </g>
+  <g clip-path="url(#s01w-clip)">
+    <rect x="98" y="4" width="32" height="36" fill="#2D6DF6"/>
+    <circle cx="110" cy="30" r="18" fill="url(#s01w-r1)"/>
+    <circle cx="122" cy="10" r="14" fill="url(#s01w-r2)"/>
+  </g>
+</svg>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Way Studio Monogram">
+  <title>Way Studio — 01 Software Monogram (Cobalt Blue)</title>
+  <defs>
+    <clipPath id="s01m-w"><path d="M-19.3,6 L-14.19,6 L-9.50,28.09 L-2.8,6 L2.8,6 L9.50,28.09 L14.19,6 L19.3,6 L12.5,38 L7.39,38 L0,13.62 L-7.39,38 L-12.5,38 Z"/></clipPath>
+    <clipPath id="s01m-arm"><path d="M7.39,38 L14.19,6 L20.0,6 L13.0,38 Z"/></clipPath>
+    <linearGradient id="s01m-lg" x1="7" y1="38" x2="18" y2="6" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2D6DF6"/>
+      <stop offset="100%" stop-color="#60A5FA"/>
+    </linearGradient>
+  </defs>
+  <path d="M32,4 H96 C116,4 124,12 124,32 V96 C124,116 116,124 96,124 H32 C12,124 4,116 4,96 V32 C4,12 12,4 32,4 Z" fill="#0A0B0E" stroke="rgba(45,109,246,0.38)" stroke-width="1.5"/>
+  <g transform="translate(64,20.34) scale(2.0207)" clip-path="url(#s01m-w)">
+    <path fill="#F4F5F6" d="M-19.3,6 L-14.19,6 L-9.50,28.09 L-2.8,6 L2.8,6 L9.50,28.09 L14.19,6 L19.3,6 L12.5,38 L7.39,38 L0,13.62 L-7.39,38 L-12.5,38 Z"/>
+    <g clip-path="url(#s01m-arm)">
+      <rect x="6" y="4" width="16" height="36" fill="url(#s01m-lg)"/>
+    </g>
+  </g>
+</svg>

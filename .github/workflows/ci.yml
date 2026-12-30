@@ -35,9 +35,9 @@ jobs:
       - name: Run unit and CLI E2E tests
         run: python -m unittest discover -s tests -v
 
-      - name: Offline CLI smoke checks (expect exit code 2)
+      - name: Offline CLI smoke checks
         run: |
-          python -c "import subprocess, sys; cmds=[['ask','--demo'],['review','--fixture','fake-citation'],['check','--fixture','fake-citation']]; rcs=[(c, subprocess.run([sys.executable,'-m','way_agree',*c]).returncode) for c in cmds]; print(rcs); assert all(rc==2 for _,rc in rcs), rcs"
+          python -c "import subprocess, sys; checks=[(['ask','--demo'],3),(['ask','--demo','--demo-preset','tech'],2),(['review','--fixture','fake-citation'],2),(['check','--fixture','fake-citation'],2)]; res=[(c, exp, subprocess.run([sys.executable,'-m','way_agree',*c]).returncode) for c,exp in checks]; print(res); assert all(rc==exp for _,exp,rc in res), res"
 
   clean-wheel-install:
     runs-on: ${{ matrix.os }}
@@ -91,9 +91,9 @@ jobs:
                   [str(vcli), "ask", "--demo", "--json"],
                   cwd=empty_dir, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
               )
-              assert demo.returncode == 2, (demo.returncode, demo.stderr)
+              assert demo.returncode == 3, (demo.returncode, demo.stderr)
               demo_obj = json.loads(demo.stdout)
-              assert "decision_card" in demo_obj and demo_obj["decision_card"].get("agent_brief"), demo_obj
+              assert demo_obj["decision_card"]["verdict"] == "NEEDS_DECISION" and demo_obj["decision_card"].get("agent_brief"), demo_obj
 
               rev = subprocess.run(
                   [str(vcli), "review", "--fixture", "fake-citation"],

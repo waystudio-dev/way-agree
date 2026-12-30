@@ -11,11 +11,29 @@
 <body>
   <div class="canvas-mist canvas-mist-a" aria-hidden="true"></div>
   <div class="canvas-mist canvas-mist-b" aria-hidden="true"></div>
+  <div class="hero-glow" aria-hidden="true"></div>
 
   <header class="topbar">
     <div class="shell topbar-inner">
       <div class="topbar-left">
-        <img class="brand-mark" src="/way-mark.svg" width="22" height="22" alt="" />
+        <svg class="brand-mark" viewBox="0 0 128 128" width="30" height="30" role="img" aria-label="WayAgree">
+          <defs>
+            <clipPath id="wa-nav-w"><path d="M-19.3,6 L-14.19,6 L-9.50,28.09 L-2.8,6 L2.8,6 L9.50,28.09 L14.19,6 L19.3,6 L12.5,38 L7.39,38 L0,13.62 L-7.39,38 L-12.5,38 Z"/></clipPath>
+            <clipPath id="wa-nav-arm"><path d="M7.39,38 L14.19,6 L20.0,6 L13.0,38 Z"/></clipPath>
+            <linearGradient id="wa-nav-lg" x1="7" y1="38" x2="18" y2="6" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#2D6DF6"/>
+              <stop offset="100%" stop-color="#60A5FA"/>
+            </linearGradient>
+          </defs>
+          <path d="M32,4 H96 C116,4 124,12 124,32 V96 C124,116 116,124 96,124 H32 C12,124 4,116 4,96 V32 C4,12 12,4 32,4 Z" fill="#0A0B0E" stroke="rgba(45,109,246,0.42)" stroke-width="1.5"/>
+          <g transform="translate(64,24.5) scale(1.36)" clip-path="url(#wa-nav-w)">
+            <path fill="#F4F5F6" d="M-19.3,6 L-14.19,6 L-9.50,28.09 L-2.8,6 L2.8,6 L9.50,28.09 L14.19,6 L19.3,6 L12.5,38 L7.39,38 L0,13.62 L-7.39,38 L-12.5,38 Z"/>
+            <g clip-path="url(#wa-nav-arm)">
+              <rect x="6" y="4" width="16" height="36" fill="url(#wa-nav-lg)"/>
+            </g>
+          </g>
+          <text x="64" y="99.5" dx="0.055em" text-anchor="middle" fill="#F0F3F8" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="16.5" font-weight="700" letter-spacing="0.11em">AGREE</text>
+        </svg>
         <span class="brand">WayAgree</span>
         <span class="sep">/</span>
         <h1 id="board-title" class="board-title">加载中...</h1>
@@ -36,7 +54,7 @@
 
       <section id="decision-panel" class="card card-aura hidden" aria-label="Decision Card">
         <div class="card-head">
-          <span id="dc-index" class="eyebrow">01 // 裁决结论</span>
+          <span id="dc-index" class="eyebrow">裁决结论</span>
           <span id="dc-verdict" class="chip"></span>
         </div>
         <h2 id="dc-headline" class="dc-headline"></h2>
@@ -55,7 +73,7 @@
         </div>
         <details id="handoff-details" class="handoff-box hidden">
           <summary class="handoff-summary">
-            <span id="lbl-handoff-title">交接给正在干活的 AI</span>
+            <span id="lbl-handoff-title">交接摘要</span>
             <button id="btn-copy-brief" type="button" class="btn btn-secondary btn-xs">复制</button>
           </summary>
           <pre id="agent-brief-text" class="handoff-pre"></pre>
@@ -63,7 +81,7 @@
       </section>
 
       <details id="brief-details" class="disclosure">
-        <summary id="lbl-brief-summary">评审背景与代码范围</summary>
+        <summary id="lbl-brief-summary">讨论背景与附件范围</summary>
         <div class="disclosure-body">
           <div id="brief-body" class="md-body"></div>
           <div id="context-tags" class="context-tags"></div>
@@ -148,10 +166,10 @@
   </main>
 
   <footer class="shell site-footer">
-    <div class="footer-brand">
+    <a class="footer-brand" href="https://waystudio.dev/software" target="_blank" rel="noreferrer" aria-label="Way Studio">
       <img src="/way-wordmark.svg" height="14" alt="Way Studio" class="footer-wordmark" />
-      <span class="mono footer-sector">01 // SOFTWARE</span>
-    </div>
+      <span class="mono footer-sector">01</span>
+    </a>
     <div class="footer-links">
       <a id="link-board" class="link-quiet" href="#" target="_blank" rel="noreferrer">MEETING_BOARD.md</a>
       <a id="link-res" class="link-quiet hidden" href="#" target="_blank" rel="noreferrer">RESOLUTION.md</a>

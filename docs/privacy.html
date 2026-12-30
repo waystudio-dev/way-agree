@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#07080A" />
+  <title>隐私与安全 — WayAgree</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/way-monogram-01-software.svg" />
+  <link rel="canonical" href="https://agree.waystudio.dev/privacy" />
+  <link rel="stylesheet" href="/assets/way-site.css?v=20261230f" />
+  <script>try{var l=localStorage.getItem("wayagree-site-lang")||((navigator.language||"").toLowerCase().indexOf("zh")===0?"zh":"en");document.documentElement.lang=l==="zh"?"zh-Hans":"en";}catch(_){}</script>
+</head>
+<body data-title-zh="隐私与安全 — WayAgree" data-title-en="Privacy & Security — WayAgree">
+  <div class="ambient-mist" aria-hidden="true"></div>
+  <div class="ambient-glow" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="product-brand" href="/" aria-label="WayAgree">
+        <img class="product-icon" src="/assets/wayagree-icon.svg" width="32" height="32" alt="" />
+        <span>WayAgree</span>
+      </a>
+      <div class="topbar-nav-track">
+        <nav class="sub-nav-group" aria-label="Primary navigation">
+          <a class="sub-nav-link" href="/"><span data-lang="zh">首页</span><span data-lang="en">Home</span></a>
+        </nav>
+      </div>
+      <div class="topbar-right">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button class="lang-seg" type="button" data-set-lang="en">EN</button>
+          <button class="lang-seg" type="button" data-set-lang="zh">中文</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="prose-shell">
+    <a class="back-link" href="/">← <span data-lang="zh">返回首页</span><span data-lang="en">Back to Home</span></a>
+    <article class="prose-sheet">
+      <h1><span data-lang="zh">隐私与安全</span><span data-lang="en">Privacy &amp; Security</span></h1>
+      <p class="prose-updated"><span data-lang="zh">最后更新：2026-12-30</span><span data-lang="en">Last updated: 2026-12-30</span></p>
+
+      <h2><span data-lang="zh">仅调用官方只读命令行</span><span data-lang="en">Official read-only CLIs only</span></h2>
+      <p>
+        <span data-lang="zh">WayAgree 仅在你的本机调用已登录的官方 CLI（Claude、Codex、Grok、Antigravity 以及可选的 Gemini），不读取 Cookie、不窃取登录凭证、不向第三方服务器中转你的问题、文稿或代码。</span>
+        <span data-lang="en">WayAgree invokes official CLIs already authenticated on your machine (Claude, Codex, Grok, Antigravity, and optional Gemini). It never reads cookies, copies credentials, or relays prompts, documents, or code through a third-party server.</span>
+      </p>
+
+      <h2><span data-lang="zh">所有讨论记录留在本机</span><span data-lang="en">Local board storage</span></h2>
+      <ul>
+        <li><span data-lang="zh">每场讨论的结论卡、过程与引用核验结果均保存在你指定的本机目录。</span><span data-lang="en">Verdicts, round logs, and citation checks live strictly in your local board directory.</span></li>
+        <li><span data-lang="zh">本地实时网页视图绑定 <code>127.0.0.1</code> 并启用随机访问令牌，不对公网暴露。</span><span data-lang="en">The live viewer binds to <code>127.0.0.1</code> with a random session token.</span></li>
+        <li><span data-lang="zh">无账号体系、无遥测统计、无后台静默上传。</span><span data-lang="en">No accounts, no telemetry, and no background uploads.</span></li>
+      </ul>
+
+      <h2><span data-lang="zh">联系</span><span data-lang="en">Contact</span></h2>
+      <p>support@waystudio.dev</p>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <div class="footer-brand">
+        <a class="footer-brand-link" href="https://waystudio.dev/software" target="_blank" rel="noopener">
+          <img class="footer-wordmark" src="./assets/way-wordmark-01-software.svg" alt="Way Studio" width="52" height="17" />
+          <span class="footer-branch">01</span>
+        </a>
+      </div>
+      <div class="footer-links">
+        <a href="/">WayAgree</a>
+        <a href="https://waystudio.dev" target="_blank" rel="noopener">Way Studio</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function(){
+      var key='wayagree-site-lang';
+      function set(l){
+        document.documentElement.lang=l==='zh'?'zh-Hans':'en';
+        document.title=document.body.getAttribute(l==='zh'?'data-title-zh':'data-title-en')||'WayAgree';
+        document.querySelectorAll('[data-set-lang]').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-set-lang')===l);});
+      }
+      document.querySelectorAll('[data-set-lang]').forEach(function(b){
+        b.addEventListener('click',function(){var n=b.getAttribute('data-set-lang');try{localStorage.setItem(key,n);}catch(_){}set(n);});
+      });
+      set(document.documentElement.lang==='zh-Hans'?'zh':'en');
+    })();
+  </script>
+</body>
+</html>

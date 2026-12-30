@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#07080A" />
+  <title>页面不存在 — WayAgree</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/way-monogram-01-software.svg" />
+  <link rel="stylesheet" href="/assets/way-site.css?v=20261230f" />
+  <script>try{var l=localStorage.getItem("wayagree-site-lang")||((navigator.language||"").toLowerCase().indexOf("zh")===0?"zh":"en");document.documentElement.lang=l==="zh"?"zh-Hans":"en";}catch(_){}</script>
+</head>
+<body data-title-zh="页面不存在 — WayAgree" data-title-en="Page not found — WayAgree">
+  <div class="ambient-mist" aria-hidden="true"></div>
+  <div class="ambient-glow" aria-hidden="true"></div>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="product-brand" href="/">
+        <img class="product-icon" src="/assets/wayagree-icon.svg" width="32" height="32" alt="" />
+        <span>WayAgree</span>
+      </a>
+      <div class="topbar-right">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button class="lang-seg" type="button" data-set-lang="en">EN</button>
+          <button class="lang-seg" type="button" data-set-lang="zh">中文</button>
+        </div>
+      </div>
+    </div>
+  </header>
+  <main class="error-wrap">
+    <p class="error-code">404</p>
+    <h1 class="error-title"><span data-lang="zh">页面不存在</span><span data-lang="en">Page not found</span></h1>
+    <p class="error-desc"><span data-lang="zh">可以返回 WayAgree 首页继续浏览。</span><span data-lang="en">Head back to the WayAgree home page.</span></p>
+    <a class="btn-primary" href="/"><span data-lang="zh">返回首页</span><span data-lang="en">Back home</span></a>
+  </main>
+  <script>
+    (function(){
+      var key='wayagree-site-lang';
+      function set(l){
+        document.documentElement.lang=l==='zh'?'zh-Hans':'en';
+        document.title=document.body.getAttribute(l==='zh'?'data-title-zh':'data-title-en')||'WayAgree';
+        document.querySelectorAll('[data-set-lang]').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-set-lang')===l);});
+      }
+      document.querySelectorAll('[data-set-lang]').forEach(function(b){
+        b.addEventListener('click',function(){var n=b.getAttribute('data-set-lang');try{localStorage.setItem(key,n);}catch(_){}set(n);});
+      });
+      set(document.documentElement.lang==='zh-Hans'?'zh':'en');
+    })();
+  </script>
+</body>
+</html>

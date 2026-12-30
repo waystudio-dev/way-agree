@@ -222,6 +222,21 @@ class TestBoardCore(unittest.TestCase):
             buf = io.StringIO()
             with redirect_stdout(buf):
                 rc = cli.main(["ask", "--demo", "--board-dir", str(bdir), "--json"])
+            self.assertEqual(rc, 3)
+            data = json.loads(buf.getvalue())
+            self.assertEqual(data["round"], 2)
+            card = data["decision_card"]
+            self.assertEqual(card["verdict"], "NEEDS_DECISION")
+            self.assertIn("WAYAGREE_HANDOFF", card["agent_brief"])
+            res_md = Path(data["resolution_path"]).read_text(encoding="utf-8")
+            self.assertIn("## Agent Handoff Brief", res_md)
+            self.assertIn("WAYAGREE_HANDOFF", res_md)
+
+        with tempfile.TemporaryDirectory() as td:
+            bdir = Path(td) / "ask_demo_tech"
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = cli.main(["ask", "--demo", "--demo-preset", "tech", "--board-dir", str(bdir), "--json"])
             self.assertEqual(rc, 2)
             data = json.loads(buf.getvalue())
             self.assertEqual(data["round"], 2)
@@ -230,9 +245,6 @@ class TestBoardCore(unittest.TestCase):
             self.assertTrue(card["disagreements"])
             self.assertIn("WAYAGREE_HANDOFF", card["agent_brief"])
             self.assertIn("Systems (Demo)", card["agent_brief"])
-            res_md = Path(data["resolution_path"]).read_text(encoding="utf-8")
-            self.assertIn("## Agent Handoff Brief", res_md)
-            self.assertIn("WAYAGREE_HANDOFF", res_md)
 
     def test_v051_audit_regressions(self) -> None:
         import io
@@ -363,7 +375,7 @@ class TestBoardCore(unittest.TestCase):
         # 4. reopen -> converge starts fresh round (v2) instead of stalling at old R2
         with tempfile.TemporaryDirectory() as td:
             bdir = Path(td) / "reopen_conv"
-            cli.main(["ask", "--demo", "--board-dir", str(bdir), "--json"])
+            cli.main(["ask", "--demo", "--demo-preset", "tech", "--board-dir", str(bdir), "--json"])
             board.reopen_board(bdir, reason="Revised workload")
             out2 = runner.converge_meeting(bdir, max_rounds=2, models=["demo-a", "demo-b", "demo-c"])
             self.assertGreater(out2["round"], 2)

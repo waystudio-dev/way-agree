@@ -2,6 +2,16 @@
 
 All notable changes to **WayAgree** will be documented in this file.
 
+## [0.6.0] - 2026-12-30
+
+### Changed
+- **Repositioned as a universal local decision workbench** (`Don't leave important calls to one AI.` / `重要的判断，别只问一个 AI。`), giving equal weight to **Decisions**, **Proposals & drafts**, and **Code & change review** rather than framing the product purely as a code-review tool.
+- **Non-code default offline demo**: `way-agree ask --demo` now runs a pricing tradeoff decision (`One-time purchase vs Subscription` → `NEEDS_DECISION` / `Your call`, exit code `3`). The original `SQLite vs Postgres` demo remains available via `--demo-preset tech` (exit code `2`).
+- **Unified terminology & 4-state verdict labels** across CLI, web workbench, README, SKILL, and standalone website: `Handoff brief` / `交接摘要`, `Ready` / `可以推进`, `Hold` / `先别推进` (code context: `Fix first` / `先修再发`), `Your call` / `需你拍板`, and `Incomplete` / `信息不全`.
+- **Way Studio craft upgrade for the local web workbench (`way_agree/web/`)**: smoked-glass Obsidian cards with zero harsh colored borders, official `W / AGREE` emblem, sliding segmented toggles, monochrome provider icons, fixed sticky header/sidebar, and mobile 390px topbar polish.
+- **Standalone static product website (`docs/`)**: bilingual EN/中文 showcase covering Overview, How, Cases (3-state interactive switcher), and Start, plus privacy page, 404, `_headers`, and updated 2× Retina workbench previews (`2560×1640`).
+- Synced `tests/` and `.github/scripts/browser_smoke.py` + `.github/workflows/ci.yml` to the new demo presets and labels.
+
 ## [0.5.2] - 2026-12-30
 
 ### Added

@@ -185,6 +185,9 @@ MOCK_SPECS: Dict[str, AdapterSpec] = {
     "demo-a": AdapterSpec("demo-a", "Architect (Demo)", "mock", True, "simulation", "offline debate demo", is_mock=True, provider="demo-a"),
     "demo-b": AdapterSpec("demo-b", "Systems (Demo)", "mock", True, "simulation", "offline debate demo", is_mock=True, provider="demo-b"),
     "demo-c": AdapterSpec("demo-c", "Pragmatist (Demo)", "mock", True, "simulation", "offline debate demo", is_mock=True, provider="demo-c"),
+    "price-a": AdapterSpec("price-a", "Strategist (Demo)", "mock", True, "simulation", "offline pricing decision demo", is_mock=True, provider="price-a"),
+    "price-b": AdapterSpec("price-b", "Skeptic (Demo)", "mock", True, "simulation", "offline pricing decision demo", is_mock=True, provider="price-b"),
+    "price-c": AdapterSpec("price-c", "Pragmatist (Demo)", "mock", True, "simulation", "offline pricing decision demo", is_mock=True, provider="price-c"),
 }
 
 
@@ -776,6 +779,44 @@ def _run_mock(spec: AdapterSpec, round_num: int, session_id: Optional[str], prom
             "Redis outage bypasses authentication completely.\n"
             "VETO_AUTH_FAIL_OPEN: Fail-open bypass at auth.py:18-19 (`if not redis_ok: return True`) — should return False instead."
         )
+    elif spec.key in ("price-a", "price-b", "price-c"):
+        if round_num == 1:
+            if spec.key == "price-a":
+                text = (
+                    "**倾向**：按月订阅起步，保留低门槛年付折扣。\n"
+                    "- **关键前提**：用户会持续使用，复购价值足以支撑持续付费。\n"
+                    "- **翻盘条件**：如果产品是一次性低频工具，买断反而更容易成交。"
+                )
+            elif spec.key == "price-b":
+                text = (
+                    "**倾向**：先用一次性买断验证真实付费意愿。\n"
+                    "- **关键前提**：冷启动阶段信任度有限，早期用户对长期扣费更敏感。\n"
+                    "- **翻盘条件**：若上线首月就出现高频留存和明确续费信号，再切订阅。"
+                )
+            else:
+                text = (
+                    "**倾向**：采用轻量订阅并附带首月买断体验包。\n"
+                    "- **关键前提**：团队既需要稳定现金流，也希望降低首批用户尝试阻力。\n"
+                    "- **翻盘条件**：若同时维护两套定价让转化页变复杂，则应先收敛为单一方案。"
+                )
+        else:
+            if spec.key == "price-a":
+                text = (
+                    "复核方案 B 与方案 C：冷启动阻力确实存在，但一次性买断难以覆盖持续迭代成本。"
+                    "若产品具备持续使用场景，仍建议按月订阅起步，并用首月低价降低犹豫。\n"
+                    "FINAL_UNANIMOUS_SIGN_OFF"
+                )
+            elif spec.key == "price-b":
+                text = (
+                    "保留顾虑：两家均低估了早期陌生用户的订阅心理门槛。"
+                    "若没有足够的免费试用或首月体验保障，按月订阅可能导致初期成交偏慢，建议你结合产品使用频次最终拍板。"
+                )
+            else:
+                text = (
+                    "核心分歧已收敛：高频持续使用偏向按月订阅，低频工具型偏向买断。"
+                    "在明确冷启动获客方式前，保持定价结构简洁即可。\n"
+                    "FINAL_UNANIMOUS_SIGN_OFF"
+                )
     elif spec.key in ("demo-a", "demo-b", "demo-c"):
         if round_num == 1:
             if spec.key == "demo-a":

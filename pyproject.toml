@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "way-agree"
-version = "0.5.2"
-description = "Don't trust one AI? Let Claude, Codex, Grok & Antigravity debate blindly, cross-examine anonymously, kill fake citations deterministically, and hand back one 3-second Decision Card + AGENT_BRIEF — zero extra API keys."
+version = "0.6.0"
+description = "Don't leave important calls to one AI. A local blind review and decision workbench across your subscribed AI CLIs (Claude, Codex, Grok, Antigravity, Gemini optional) — one clear Verdict card and Handoff brief with zero extra API keys."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
