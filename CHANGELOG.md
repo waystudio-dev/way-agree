@@ -2,6 +2,19 @@
 
 All notable changes to **WayAgree** will be documented in this file.
 
+## [0.6.1] - 2026-12-30
+
+### Fixed
+- **Strict per-citation inline snippet binding** (`way_agree/referee.py`): removed the cross-file heuristic so every quoted snippet is strictly verified against its owning `file:line` citation, blocking same-line cross-file evidence borrowing in both strict and lenient modes.
+- **Unicode / Chinese filename citations** (`way_agree/referee.py`, `way_agree/cli.py`): updated `FILE_LINE_RE` to match Unicode word characters (e.g. `数据.py:999`) without false-matching bare words or IPs, and added Windows UTF-8 reconfiguration for `sys.stdin`.
+- **Moderator Notes in stateless Round 2+ prompts** (`way_agree/board.py`): included `## Moderator Notes` on the `stateless_compact` prompt path used by Grok and Gemini, and bounded `resuming` notes to `[round_num - 1, round_num]`.
+- **Stale `INCOMPLETE` decision card invalidation** (`way_agree/board.py`, `way_agree/runner.py`, `way_agree/server.py`): added `clear_stale_decision_card()` and `decision_card_is_stale()` so vote mutations/retries clear outdated cards, successful `retry_seat()` rebuilds the latest `decision_card` while keeping `status=OPEN`, and `server.build_snapshot()` hides stale cards.
+- **Ordinary document attachments stay in anonymous debate mode** (`way_agree/board.py`, `way_agree/cli.py`): decoupled `code_access` from `bool(context_blocks)` so `ask --files README.md` preserves Blind Round 1 and Anonymous Round 2 peer review; added explicit `--code-review` on `ask` (while `review` and `ask --diff` keep strict citation checking enabled).
+- **Read-only boundary alignment** (`README.md`, `docs/privacy.html`): clarified that default auto-selected CLIs (`claude`, `codex`, `grok`, `agy`) enforce read-only mode via CLI/sandbox flags, while optional `gemini` uses prompt-level read-only guidance only when explicitly enabled.
+
+### Added
+- Website social share metadata and icons (`docs/index.html`, `docs/assets/og-agree.jpg`, `docs/assets/apple-touch-icon.png`).
+
 ## [0.6.0] - 2026-12-30
 
 ### Changed
