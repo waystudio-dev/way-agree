@@ -25,7 +25,7 @@ VETO_RE = re.compile(
 SIGN_RE = re.compile(r"^\s*`?(?:\*\*)?(FINAL_UNANIMOUS_SIGN_OFF|UNANIMOUS_SIGN_OFF)(?:\*\*)?`?\s*$")
 EMPTY_VETO_VALS = {"none", "n/a", "na", "null", "0", "无", "没有", "-", "—", "none."}
 FILE_LINE_RE = re.compile(
-    r"(?<![A-Za-z0-9_./:@\\])([A-Za-z0-9_./\-]+\.[A-Za-z][A-Za-z0-9]{0,7})\s*[:：]\s*(\d+)(?:-(\d+))?(?!\d)"
+    r"(?<![\w./:@\\])([\w./\-]+\.[A-Za-z][A-Za-z0-9]{0,7})\s*[:：]\s*(\d+)(?:-(\d+))?(?!\d)"
 )
 NON_CODE_HOST_TLDS = {"com", "org", "net", "edu", "gov", "local", "arpa"}
 BACKTICK_RE = re.compile(r"`([^`\n]{2,})`")
@@ -314,7 +314,9 @@ def verify_vetoes(
 
         ref_windows: List[str] = []
         per_ref_windows: List[List[str]] = []
+        per_ref_snaps: List[Optional[tuple[str, Dict[str, Any]]]] = []
         matched_snaps: List[tuple[str, Dict[str, Any]]] = []
+        verified_refs: List[str] = []
         bad_reason: Optional[str] = None
         uncaptured_reason: Optional[str] = None
         last_verified_ref: Optional[str] = None
@@ -328,6 +330,7 @@ def verify_vetoes(
                 if p in uncertain_map:
                     uncaptured_reason = uncertain_map[p]
                     per_ref_windows.append([])
+                    per_ref_snaps.append(None)
                     continue
                 bad_reason = f"File '{p}' not found in reviewed snapshot."
                 break
@@ -339,11 +342,14 @@ def verify_vetoes(
             if is_uncaptured:
                 uncaptured_reason = f"{snap_key}: {err_reason}"
                 per_ref_windows.append([])
+                per_ref_snaps.append(None)
                 continue
             ref_windows.extend(win_list)
             per_ref_windows.append(win_list)
+            per_ref_snaps.append((snap_key, snap_info))
             matched_snaps.append((snap_key, snap_info))
             last_verified_ref = f"{snap_key}:{start_ln}" if start_ln == end_ln else f"{snap_key}:{start_ln}-{end_ln}"
+            verified_refs.append(last_verified_ref)
             if len(refs) == 1:
                 single_match = (snap_key, snap_info, start_ln, end_ln)
 
@@ -371,8 +377,8 @@ def verify_vetoes(
             )
             continue
 
-        # Bind interleaved snippets to their immediately preceding ref when multiple refs each carry snippets.
-        owner_indices: List[Optional[int]] = []
+        # Bind EVERY snippet strictly to its own owning ref (never borrow another file's window).
+        owner_indices: List[int] = []
         for s_pos, _snip in snippet_matches:
             owner: Optional[int] = None
             for idx, (r_start, _r_end, _p, _ln, _end_ln) in enumerate(ref_matches):
@@ -380,23 +386,20 @@ def verify_vetoes(
                     owner = idx
                 else:
                     break
-            owner_indices.append(owner)
-        bind_per_ref = len(ref_matches) > 1 and any(
-            oi is not None and oi < len(ref_matches) - 1 for oi in owner_indices
-        )
+            owner_indices.append(0 if owner is None else owner)
 
-        # ALL quoted snippets must match completely inside a single version-isolated window.
         missing_snippet: Optional[str] = None
+        missing_owner_idx: Optional[int] = None
         for idx, (_s_pos, snip) in enumerate(snippet_matches):
             ns = _norm_ws(snip)
-            if bind_per_ref and owner_indices[idx] is not None:
-                target_windows = per_ref_windows[owner_indices[idx]]  # type: ignore[index]
-                if not target_windows:
-                    continue
-            else:
-                target_windows = ref_windows
+            owner_idx = owner_indices[idx]
+            target_windows = per_ref_windows[owner_idx]
+            if not target_windows:
+                # Owning ref was uncaptured/truncated; do not borrow another ref's window.
+                continue
             if not any(ns in w for w in target_windows):
                 missing_snippet = snip
+                missing_owner_idx = owner_idx
                 break
 
         if missing_snippet is not None:
@@ -419,7 +422,12 @@ def verify_vetoes(
             if lenient_snippets and matched_snaps and not any(
                 _snippet_exists_in_snapshot(missing_snippet, si) for _, si in matched_snaps
             ):
-                target_label = matched_snaps[0][0]
+                owner_snap = (
+                    per_ref_snaps[missing_owner_idx]
+                    if missing_owner_idx is not None and missing_owner_idx < len(per_ref_snaps)
+                    else None
+                )
+                target_label = owner_snap[0] if owner_snap is not None else matched_snaps[0][0]
                 checks.append(
                     {
                         "key": key,
@@ -450,13 +458,14 @@ def verify_vetoes(
                 }
             )
         else:
+            ref_label = ", ".join(verified_refs) if verified_refs else str(last_verified_ref or "")
             checks.append(
                 {
                     "key": key,
                     "detail": f"{key}: {body}",
                     "status": "VERIFIED",
                     "file_refs": formatted_refs,
-                    "reason": f"Matched snapshot at {last_verified_ref}.",
+                    "reason": f"Matched snapshot at {ref_label}.",
                 }
             )
     return checks

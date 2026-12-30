@@ -122,6 +122,24 @@ class TestWebServer(unittest.TestCase):
                 srv.shutdown()
                 srv.server_close()
 
+    def test_snapshot_hides_stale_incomplete_decision_card(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            bdir = Path(td) / "board"
+            board.init_board(bdir, title="StaleCard", brief="Check", seats=["mock-a"])
+            runner.run_round(bdir, round_num=2, mode="vote", models=["mock-a"])
+            # Inject a stale INCOMPLETE card with a mismatched votes_fingerprint
+            with board.transaction(bdir) as st:
+                st["decision_card"] = {
+                    "verdict": "INCOMPLETE",
+                    "headline": "stale",
+                    "round": 2,
+                    "resolution_version": 1,
+                    "votes_fingerprint": "0000000000000000",
+                }
+            snap = server.build_snapshot(bdir)
+            self.assertTrue(snap["consensus"]["can_lock"])
+            self.assertIsNone(snap["decision_card"])
+
 
 if __name__ == "__main__":
     unittest.main()

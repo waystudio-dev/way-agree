@@ -13,8 +13,8 @@ A local blind review and decision workbench across the official AI CLIs you alre
 ![WayAgree Local Workbench Preview](docs/board-preview.png)
 
 - **Multi-provider blind review.** Collects independent Blind Round 1 answers before anonymizing peers (`Proposal A / B / C`) for Anonymous Round 2. Minority concerns remain visible instead of being smoothed into artificial agreement.
-- **Built for real decisions, not just code.** Weigh product and pricing tradeoffs, stress-test proposals or drafts, or review code changes. When code or diffs are attached, a local Citation check verifies referenced files and line numbers before Round 2.
-- **Uses subscriptions you already pay for.** Runs locally across unmodified official read-only CLIs (`claude`, `codex`, `grok`, `agy`, and Gemini (optional)), paired with a local web board. No extra API keys, no credential harvesting, and no external WayAgree server.
+- **Built for real decisions, not just code.** Weigh product and pricing tradeoffs, stress-test proposals or drafts, or review code changes. `ask --files` preserves Blind Round 1 and Anonymous Round 2 for documents and drafts; `review` (or `ask --diff` / `ask --code-review`) enables the local Citation check verifying referenced files and line numbers before Round 2.
+- **Uses subscriptions you already pay for.** Runs locally across unmodified official CLIs (`claude`, `codex`, `grok`, `agy`, and optional `gemini`), paired with a local web board. Default auto-selected seats enforce read-only mode via CLI/sandbox flags; optional `gemini` uses prompt-level read-only guidance only when explicitly enabled. No extra API keys, no credential harvesting, and no external WayAgree server.
 
 ---
 
@@ -80,9 +80,9 @@ gh pr checkout 123 && gh pr view 123 --comments | way-agree check
 
 ### How the Protocol Works
 
-1. **Provider diversity by default.** Default `--models auto` selects at most one enforced read-only CLI per provider (up to three seats) and requires at least two distinct AI labs unless `--allow-single-lab` is explicitly passed. See [SECURITY.md](SECURITY.md) for the read-only enforcement matrix.
-2. **Blind Round 1, Anonymous Round 2.** Round 1 gathers independent recommendations, key assumptions, and flip conditions. Round 2 replaces model names with `Proposal A / B / C` and asks each seat to examine the assumptions most likely to reverse the conclusion.
-3. **Citation check (when code or files are attached).** Every cited `file:line` and inline snippet is checked locally against the frozen snapshot with zero LLM involvement:
+1. **Provider diversity by default.** Default `--models auto` selects at most one enforced read-only CLI per provider (up to three seats) and requires at least two distinct AI labs unless `--allow-single-lab` is explicitly passed. Optional `gemini` is prompt-level read-only only and must be explicitly enabled (see [SECURITY.md](SECURITY.md) for the full read-only matrix).
+2. **Blind Round 1, Anonymous Round 2.** Round 1 gathers independent recommendations, key assumptions, and flip conditions. Round 2 replaces model names with `Proposal A / B / C` and asks each seat to examine the assumptions most likely to reverse the conclusion. `ask --files` keeps this full two-round debate for ordinary documents and drafts.
+3. **Citation check (in code-review mode).** In `review`, `ask --diff`, or `ask --code-review`, every cited `file:line` and inline snippet is checked locally against the frozen snapshot with zero LLM involvement (each inline snippet bound strictly to its own citation):
    - `VERIFIED`: file, line, and snippet match the snapshot.
    - `RELOCATED`: unique snippet match relocated within ±15 lines.
    - `UNSUPPORTED`: nonexistent file or out-of-range line (discarded from blocking votes).

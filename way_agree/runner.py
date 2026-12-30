@@ -153,6 +153,7 @@ def _record_result(
             "resolution_version": state.get("resolution_version", 1),
         }
         ro["entries"][res.adapter] = entry
+        board.clear_stale_decision_card(state)
 
         state.setdefault("call_log", []).append(
             {
@@ -286,6 +287,7 @@ def run_round(
         for key in selected:
             if key in ro_entries:
                 ro.setdefault("previous_entries", []).append(ro_entries.pop(key))
+        board.clear_stale_decision_card(state)
 
         tasks: List[Dict[str, Any]] = []
         run_ids: Dict[str, str] = {}
@@ -460,8 +462,10 @@ def retry_seat(
             raise RuntimeError(f"Seat '{seat_key}' is currently running. Wait for it to finish.")
 
         # Archive and REMOVE stale vote so consensus blocks until retry finishes.
+        had_decision_card = bool(state.get("decision_card"))
         if seat_key in ro.get("entries", {}):
             ro.setdefault("previous_entries", []).append(ro["entries"].pop(seat_key))
+        board.clear_stale_decision_card(state)
 
         sid = _can_resume_session(state, seat_key, rn, eff_workdir)
         prompt, _, baseline_chars = board.build_prompt_from_state(
@@ -527,6 +531,26 @@ def retry_seat(
     finally:
         _clear_thinking(bdir, rn, {seat_key: rid})
 
+    if entry is not None and had_decision_card:
+        st_after = board.load_state(bdir)
+        active_other = any(
+            board.is_live_thinking_active(v) for v in (st_after.get("live") or {}).values()
+        )
+        if (
+            st_after.get("status") == "OPEN"
+            and int(st_after.get("resolution_version") or 1) == expected_version
+            and not active_other
+        ):
+            refreshed = build_decision_card(bdir, round_num=rn)
+            with board.transaction(bdir) as st:
+                if (
+                    st.get("status") == "OPEN"
+                    and int(st.get("resolution_version") or 1) == expected_version
+                    and board.votes_fingerprint(st, rn) == refreshed.get("votes_fingerprint")
+                ):
+                    st["decision_card"] = refreshed
+                    st["resolution_text"] = str(refreshed.get("next_step") or "").strip()
+
     if on_update and entry:
         on_update(
             {
@@ -542,7 +566,12 @@ def retry_seat(
             }
         )
     final_state = board.load_state(bdir)
-    return {"round": rn, "entry": entry, "consensus": board.evaluate_consensus(final_state, rn)}
+    return {
+        "round": rn,
+        "entry": entry,
+        "consensus": board.evaluate_consensus(final_state, rn),
+        "decision_card": final_state.get("decision_card"),
+    }
 
 
 def _extract_json_object(text: str) -> Optional[Dict[str, Any]]:

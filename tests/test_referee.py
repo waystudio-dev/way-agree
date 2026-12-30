@@ -452,6 +452,61 @@ class TestCitationReferee(unittest.TestCase):
         )
         self.assertEqual(one_owned[0]["status"], "UNSUPPORTED")
 
+    def test_v061_strict_per_ref_binding_and_unicode_filenames(self) -> None:
+        # P0-02: Cross-file borrowing on the same line (snippet on second ref borrowing first ref) -> UNSUPPORTED
+        snaps = {
+            "way_agree/__init__.py": {
+                "line_count": 3,
+                "truncated": False,
+                "deleted_only": False,
+                "lines": {
+                    "1": '"""pkg"""',
+                    "2": "",
+                    "3": '__version__ = "0.6.1"',
+                },
+                "deleted_lines": {},
+            },
+            "way_agree/board.py": {
+                "line_count": 120,
+                "truncated": False,
+                "deleted_only": False,
+                "lines": {str(i): f"line_{i} = {i}" for i in range(95, 106)},
+                "deleted_lines": {},
+            },
+        }
+        cross_second = referee.verify_vetoes(
+            [("L1", "See way_agree/__init__.py:3. The line way_agree/board.py:100 defines `__version__`.")],
+            snaps,
+            code_access=True,
+            lenient_snippets=False,
+        )
+        self.assertEqual(cross_second[0]["status"], "UNSUPPORTED")
+
+        cross_second_lenient = referee.verify_vetoes(
+            [("L1", "See way_agree/__init__.py:3. The line way_agree/board.py:100 defines `__version__`.")],
+            snaps,
+            code_access=True,
+            lenient_snippets=True,
+        )
+        self.assertEqual(cross_second_lenient[0]["status"], "UNSUPPORTED")
+
+        # Valid multi-ref citation still verifies and lists all matched refs
+        valid_both = referee.verify_vetoes(
+            [("L1", "way_agree/__init__.py:3 (`__version__`) and way_agree/board.py:100 (`line_100 = 100`)")],
+            snaps,
+            code_access=True,
+            lenient_snippets=False,
+        )
+        self.assertEqual(valid_both[0]["status"], "VERIFIED")
+        self.assertIn("way_agree/__init__.py:3", valid_both[0]["reason"])
+        self.assertIn("way_agree/board.py:100", valid_both[0]["reason"])
+
+        # P1-07: Unicode/Chinese filenames detected cleanly without matching bare words or IPs
+        self.assertEqual(referee.extract_file_refs("数据.py:999"), [("数据.py", "999", "")])
+        self.assertEqual(referee.extract_file_refs("src/中文脚本.py:12-15"), [("src/中文脚本.py", "12", "15")])
+        self.assertEqual(referee.extract_file_refs("docs/中文方案.md:5"), [("docs/中文方案.md", "5", "")])
+        self.assertEqual(referee.extract_file_refs("中文:12 127.0.0.1:8765 v1.2.3:80"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

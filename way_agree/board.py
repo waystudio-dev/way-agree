@@ -343,7 +343,7 @@ def init_board(
             "updated_at": ts,
             "workdir": str(Path(workdir).expanduser().resolve()) if workdir else os.getcwd(),
             "git_sha": git_sha,
-            "code_access": bool(code_access or context_blocks),
+            "code_access": bool(code_access),
             "allow_uncited": bool(allow_uncited),
             "anonymous_peer_review": bool(anonymous_peer_review),
             "context_blocks": list(context_blocks or []),
@@ -473,6 +473,7 @@ def post_note(
             "resolution_version": state.get("resolution_version", 1),
         }
         ro["entries"][seat_key] = entry
+        clear_stale_decision_card(state)
         if seat_key not in ro.setdefault("expected_seats", []):
             ro["expected_seats"].append(seat_key)
         # Keep human voters separate from AI adapter `seats` so `auto` never tries to invoke `voter:*`.
@@ -504,7 +505,7 @@ def _prompt_header(code_access: bool, *, round_num: int = 1) -> str:
         return (
             "# WayAgree Blind Debate — Round 1 (READ-ONLY, No Tools)\n\n"
             "Do NOT call tools, do NOT read or write files, and do NOT run commands.\n"
-            "Answer independently and concisely (≤ 250 words). Structure your answer with:\n"
+            "Review the brief (and any attached context below) independently and concisely (≤ 250 words). Structure your answer with:\n"
             "1. **Recommendation**: your concrete answer.\n"
             "2. **Key assumption**: the #1 assumption this rests on.\n"
             "3. **Flip condition**: the strongest evidence or constraint that would reverse your answer.\n\n"
@@ -591,7 +592,7 @@ def build_prompt_from_state(
         prev = rounds.get(str(round_num - 1))
         if prev:
             parts.append(f"## Round {round_num - 1} Replies\n\n{_format_round_entries(prev, anonymize=anonymize_peers)}\n\n")
-        new_notes = [n for n in notes if int(n.get("round") or 0) >= round_num - 1]
+        new_notes = [n for n in notes if round_num - 1 <= int(n.get("round") or 0) <= round_num]
         if new_notes:
             nlines = "\n".join(f"- [{n.get('author')}] (R{n.get('round')}): {n.get('text')}" for n in new_notes)
             parts.append(f"## Recent Notes\n\n{nlines}\n\n")
@@ -605,6 +606,9 @@ def build_prompt_from_state(
         prev = rounds.get(str(round_num - 1))
         if prev:
             parts.append(f"## Round {round_num - 1} Replies\n\n{_format_round_entries(prev, anonymize=anonymize_peers)}\n\n")
+        if prior_notes:
+            nlines = "\n".join(f"- [{n.get('author')}] (R{n.get('round')}): {n.get('text')}" for n in prior_notes)
+            parts.append(f"## Moderator Notes\n\n{nlines}\n\n")
         if delta:
             parts.append(f"## Round {round_num} Delta & Ask\n\n{delta}\n")
         actual_prompt = "".join(parts)
@@ -805,6 +809,33 @@ def lock_board(board_dir: Path | str, resolution_text: str = "", *, agent_brief:
             {"round": consensus["round"], "status": "LOCKED", "signed": len(consensus["signed"]), "total": consensus["total"]},
         )
     return consensus
+
+
+def clear_stale_decision_card(state: Dict[str, Any]) -> None:
+    """Invalidate any persisted OPEN-board decision_card when votes mutate."""
+    if state.get("status", "OPEN") == "OPEN" and state.get("decision_card") is not None:
+        state["decision_card"] = None
+        state["resolution_text"] = ""
+
+
+def decision_card_is_stale(state: Dict[str, Any]) -> bool:
+    card = state.get("decision_card")
+    if not isinstance(card, dict):
+        return False
+    if state.get("status") in ("LOCKED", "FINALIZED"):
+        return False
+    cur_ver = int(state.get("resolution_version") or 1)
+    latest_rn = latest_round_num(state)
+    card_ver = card.get("resolution_version")
+    card_round = card.get("round")
+    card_fp = card.get("votes_fingerprint")
+    if card_ver is not None and int(card_ver) != cur_ver:
+        return True
+    if card_round is not None and latest_rn is not None and int(card_round) != latest_rn:
+        return True
+    if card_fp and card_fp != votes_fingerprint(state, latest_rn):
+        return True
+    return False
 
 
 def finalize_board(board_dir: Path | str, decision_card: Dict[str, Any]) -> Dict[str, Any]:

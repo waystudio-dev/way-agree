@@ -88,6 +88,35 @@ class TestStandaloneChecker(unittest.TestCase):
             self.assertEqual(rep["unsupported"], 0)
             self.assertEqual(rep["unchecked"], 1)
 
+    def test_v061_cross_file_and_chinese_filename_cli(self) -> None:
+        # P0-02 exact CLI repro on repo root
+        repo_root = Path(__file__).resolve().parent.parent
+        cross_line = "See way_agree/__init__.py:3. The line way_agree/board.py:100 defines `__version__`."
+        rep_cross = checker.check_review_text(cross_line, repo_root, strict_snippets=True)
+        self.assertEqual(rep_cross["unsupported"], 1)
+        self.assertEqual(rep_cross["verified"], 0)
+
+        # P1-07: missing Chinese filename -> UNSUPPORTED (rc 2); existing -> VERIFIED (rc 0)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "数据.py").write_text("总量 = 42\n", encoding="utf-8")
+
+            bad_md = root / "bad.md"
+            bad_md.write_text("数据.py:999\n", encoding="utf-8")
+            buf_bad = io.StringIO()
+            with redirect_stdout(buf_bad):
+                rc_bad = cli.main(["check", str(bad_md), "--workdir", str(root), "--strict-snippets", "--json"])
+            self.assertEqual(rc_bad, 2)
+            self.assertEqual(json.loads(buf_bad.getvalue())["unsupported"], 1)
+
+            ok_md = root / "ok.md"
+            ok_md.write_text("数据.py:1 (`总量 = 42`)\n", encoding="utf-8")
+            buf_ok = io.StringIO()
+            with redirect_stdout(buf_ok):
+                rc_ok = cli.main(["check", str(ok_md), "--workdir", str(root), "--strict-snippets", "--json"])
+            self.assertEqual(rc_ok, 0)
+            self.assertEqual(json.loads(buf_ok.getvalue())["verified"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

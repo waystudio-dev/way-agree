@@ -88,7 +88,7 @@ def build_snapshot(
         "notes": state.get("notes", []),
         "live": state.get("live", {}),
         "metrics": state.get("metrics", {}),
-        "decision_card": state.get("decision_card"),
+        "decision_card": None if board.decision_card_is_stale(state) else state.get("decision_card"),
         "rounds": rounds_parsed,
         "consensus": consensus,
         "detected_adapters": adapters.detect_adapters(),

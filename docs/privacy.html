@@ -40,10 +40,10 @@
       <h1><span data-lang="zh">隐私与安全</span><span data-lang="en">Privacy &amp; Security</span></h1>
       <p class="prose-updated"><span data-lang="zh">最后更新：2026-12-30</span><span data-lang="en">Last updated: 2026-12-30</span></p>
 
-      <h2><span data-lang="zh">仅调用官方只读命令行</span><span data-lang="en">Official read-only CLIs only</span></h2>
+      <h2><span data-lang="zh">仅调用官方命令行（默认强制只读）</span><span data-lang="en">Official CLIs (enforced read-only by default)</span></h2>
       <p>
-        <span data-lang="zh">WayAgree 仅在你的本机调用已登录的官方 CLI（Claude、Codex、Grok、Antigravity 以及可选的 Gemini），不读取 Cookie、不窃取登录凭证、不向第三方服务器中转你的问题、文稿或代码。</span>
-        <span data-lang="en">WayAgree invokes official CLIs already authenticated on your machine (Claude, Codex, Grok, Antigravity, and optional Gemini). It never reads cookies, copies credentials, or relays prompts, documents, or code through a third-party server.</span>
+        <span data-lang="zh">WayAgree 仅在你的本机调用已登录的官方 CLI，不读取 Cookie、不复制登录凭证、不向第三方服务器中转你的问题、文稿或代码。默认自动选席的 Claude、Codex、Grok 与 Antigravity 在命令行/沙箱层强制只读；可选的 Gemini 仅采用提示词级只读约束（需显式开启）。</span>
+        <span data-lang="en">WayAgree invokes official CLIs already authenticated on your machine. It never reads cookies, copies credentials, or relays prompts, documents, or code through a third-party server. Default auto-selected seats (Claude, Codex, Grok, Antigravity) enforce read-only mode via CLI/sandbox flags; optional Gemini uses prompt-level read-only guidance only when explicitly enabled.</span>
       </p>
 
       <h2><span data-lang="zh">所有讨论记录留在本机</span><span data-lang="en">Local board storage</span></h2>

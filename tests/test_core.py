@@ -411,6 +411,106 @@ class TestBoardCore(unittest.TestCase):
         live_expired = dict(live_long, ts_epoch=_time.time() - 3800)
         self.assertFalse(board.is_live_thinking_active(live_expired))
 
+    def test_v061_stateless_notes_retry_card_and_ask_files(self) -> None:
+        import io
+        from contextlib import redirect_stdout
+
+        # P1-08: stateless_compact Round 2 prompt (Grok / Gemini) includes moderator notes
+        with tempfile.TemporaryDirectory() as td:
+            bdir = Path(td) / "notes_compact"
+            board.init_board(bdir, title="NotesTest", brief="Pick A or B", seats=["grok", "codex"])
+            board.post_note(bdir, "Moderator", "HARD_CONSTRAINT_R1", round_num=1)
+            board.post_note(bdir, "Moderator", "HARD_CONSTRAINT_R2", round_num=2)
+            st = board.load_state(bdir)
+            prompt_compact, _, _ = board.build_prompt_from_state(
+                st, round_num=2, delta_text="Cross-examine", resuming=False, stateless_compact=True
+            )
+            self.assertIn("HARD_CONSTRAINT_R1", prompt_compact)
+            self.assertIn("HARD_CONSTRAINT_R2", prompt_compact)
+            self.assertIn("## Moderator Notes", prompt_compact)
+
+            prompt_resume, _, _ = board.build_prompt_from_state(
+                st, round_num=2, delta_text="Cross-examine", resuming=True, stateless_compact=False
+            )
+            self.assertIn("HARD_CONSTRAINT_R1", prompt_resume)
+            self.assertIn("HARD_CONSTRAINT_R2", prompt_resume)
+
+        # P1-09: retry after INCOMPLETE invalidates old card while running & refreshes card to PASS on success
+        with tempfile.TemporaryDirectory() as td:
+            bdir = Path(td) / "retry_pass"
+            board.init_board(bdir, title="RetryPass", brief="Check", seats=["mock-a", "mock-b"])
+            ok_a = adapters.AdapterResult("mock-a", "A", True, 0, 0.1, "FINAL_UNANIMOUS_SIGN_OFF", 10, 3, 1)
+            err_b = adapters.AdapterResult("mock-b", "B", False, 1, 0.1, "[ERROR] timeout", 10, 3, 1)
+            with mock.patch.object(adapters, "run_adapter", side_effect=[ok_a, err_b]):
+                out1 = runner.converge_meeting(bdir, max_rounds=1, models=["mock-a", "mock-b"], strict=False)
+            self.assertEqual(out1["decision_card"]["verdict"], "INCOMPLETE")
+
+            seen_during_retry: list[object] = []
+            def ok_b_check(*args, **kwargs):
+                seen_during_retry.append(board.load_state(bdir).get("decision_card"))
+                return adapters.AdapterResult("mock-b", "B", True, 0, 0.1, "FINAL_UNANIMOUS_SIGN_OFF", 10, 3, 1)
+
+            with mock.patch.object(adapters, "run_adapter", side_effect=ok_b_check):
+                r_out = runner.retry_seat(bdir, "mock-b", round_num=1)
+            self.assertEqual(seen_during_retry, [None])
+            self.assertTrue(r_out["consensus"]["can_lock"])
+            self.assertEqual(r_out["decision_card"]["verdict"], "PASS")
+            self.assertEqual(board.load_state(bdir)["decision_card"]["verdict"], "PASS")
+
+            # Manual voter note invalidates any persisted OPEN decision card
+            board.post_note(bdir, "Human", "VETO_HOLD: wait a moment", round_num=1, voter=True)
+            self.assertIsNone(board.load_state(bdir)["decision_card"])
+
+        # P1-12: `ask --files README.md` stays in non-code debate mode (code_access=False, runs R2)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            readme = root / "README.md"
+            readme.write_text("# Launch Plan\n\nPrice at $29.\n", encoding="utf-8")
+            bdir = root / "ask_files"
+            seen_rounds: list[int] = []
+
+            def fake_doc_adapter(key, **kw):
+                seen_rounds.append(kw["round_num"])
+                if kw["round_num"] == 1:
+                    return adapters.AdapterResult(key, key, True, 0, 0.1, "Looks solid.\nFINAL_UNANIMOUS_SIGN_OFF", 10, 3, 1)
+                if key == "demo-b":
+                    return adapters.AdapterResult(key, "Demo B", True, 0, 0.1, "VETO_PRICE: $29 is too low for support load.", 10, 3, 1)
+                return adapters.AdapterResult(key, key, True, 0, 0.1, "FINAL_UNANIMOUS_SIGN_OFF", 10, 3, 1)
+
+            buf = io.StringIO()
+            with mock.patch.object(adapters, "run_adapter", side_effect=fake_doc_adapter), redirect_stdout(buf):
+                rc = cli.main([
+                    "ask", "Stress-test this plan",
+                    "--files", "README.md",
+                    "--models", "demo-a,demo-b",
+                    "--workdir", str(root),
+                    "--board-dir", str(bdir),
+                    "--json",
+                ])
+            self.assertEqual(rc, 2)
+            st = board.load_state(bdir)
+            self.assertFalse(st["code_access"])
+            self.assertTrue(st["allow_uncited"])
+            self.assertIn(2, seen_rounds)
+            payload = json.loads(buf.getvalue())
+            self.assertEqual(payload["decision_card"]["verified_issues"][0]["status"], "TEXT_OBJECTION")
+
+            # Explicit --code-review enables strict code_access=True
+            bdir_cr = root / "ask_code_review"
+            buf_cr = io.StringIO()
+            with mock.patch.object(adapters, "run_adapter", return_value=adapters.AdapterResult("demo-a", "A", True, 0, 0.1, "FINAL_UNANIMOUS_SIGN_OFF", 10, 3, 1)), redirect_stdout(buf_cr):
+                cli.main([
+                    "ask", "Review README code snippet",
+                    "--files", "README.md",
+                    "--code-review",
+                    "--models", "demo-a",
+                    "--workdir", str(root),
+                    "--board-dir", str(bdir_cr),
+                    "--json",
+                ])
+            self.assertTrue(board.load_state(bdir_cr)["code_access"])
+            self.assertFalse(board.load_state(bdir_cr)["allow_uncited"])
+
 
 if __name__ == "__main__":
     unittest.main()

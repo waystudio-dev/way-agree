@@ -205,6 +205,8 @@ def cmd_ask(args: argparse.Namespace) -> int:
         lines_q = question.splitlines()
         title = args.title or (lines_q[0][:64].strip() if lines_q else "Multi-AI Debate") or "Multi-AI Debate"
 
+    has_diff = (not args.demo) and (getattr(args, "diff", None) is not None)
+    strict_code_review = (not args.demo) and bool(getattr(args, "code_review", False) or has_diff)
     board.init_board(
         bdir,
         title=title,
@@ -212,8 +214,8 @@ def cmd_ask(args: argparse.Namespace) -> int:
         workdir=workdir,
         seats=models,
         context_blocks=ctx_blocks,
-        code_access=bool(ctx_blocks),
-        allow_uncited=not bool(ctx_blocks),
+        code_access=strict_code_review,
+        allow_uncited=not strict_code_review,
         anonymous_peer_review=True,
         force=force,
     )
@@ -643,6 +645,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_ask.add_argument("--title", help="Optional board title")
     p_ask.add_argument("--diff", nargs="?", const="__WORKTREE__")
     p_ask.add_argument("--files", help="Comma-separated file patterns to attach")
+    p_ask.add_argument(
+        "--code-review",
+        action="store_true",
+        help="Enable strict code-review mode with file:line citation verification",
+    )
     p_ask.add_argument("--allow-empty-diff", action="store_true")
     p_ask.add_argument("--models", default="auto", help="Comma-separated seats (default: auto, max 1 per lab up to 3)")
     p_ask.add_argument("--include-prompt-only", action="store_true")
@@ -794,7 +801,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Optional[List[str]] = None) -> int:
     if os.name == "nt":
-        for stream in (sys.stdout, sys.stderr):
+        for stream in (sys.stdin, sys.stdout, sys.stderr):
             if hasattr(stream, "reconfigure"):
                 try:
                     stream.reconfigure(encoding="utf-8", errors="replace")
